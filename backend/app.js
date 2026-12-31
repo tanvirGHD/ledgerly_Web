@@ -173,4 +173,16 @@ function createApp(config = loadConfig()) {
   return app;
 }
 
-module.exports = { createApp };
+// Vercel's Express preset uses this file as the function entrypoint and
+// requires the default export to be a function/server. Export a lazily
+// initialised handler (config loads on first request, not at import time,
+// so tests can still import createApp with their own config).
+let cachedApp = null;
+function handler(req, res) {
+  if (!cachedApp) cachedApp = createApp();
+  return cachedApp(req, res);
+}
+
+module.exports = handler;
+module.exports.default = handler;
+module.exports.createApp = createApp;
