@@ -3,7 +3,9 @@
 # over the dashboard build settings. Paths are relative to the base directory.
 [build]
   base = "frontend"
-  command = "npm run build"
+  # node_modules is still tracked in git (committed from Windows without
+  # executable bits), so remove it and install cleanly before building.
+  command = "rm -rf node_modules && npm ci && npm run build"
   publish = "dist"
 
 [build.environment]
