@@ -9,4 +9,15 @@ export default defineConfig({
       "/api": "http://localhost:5000",
     },
   },
+  build: {
+    sourcemap: false,
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom", "react-router-dom"],
+        },
+      },
+    },
+  },
 });

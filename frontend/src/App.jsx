@@ -1,32 +1,52 @@
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Toaster } from "sonner";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AppShell from "./components/AppShell";
-
-import Landing from "./pages/Landing";
-import Auth from "./pages/Auth";
-import Dashboard from "./pages/Dashboard";
-import Transactions from "./pages/Transactions";
-import Salary from "./pages/Salary";
-import Budget from "./pages/Budget";
-import Reports from "./pages/Reports";
-import Settings from "./pages/Settings";
-import NotFound from "./pages/NotFound";
 import ErrorBoundary from "./components/ErrorBoundary";
+
+const Landing = lazy(() => import("./pages/Landing"));
+const Auth = lazy(() => import("./pages/Auth"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Transactions = lazy(() => import("./pages/Transactions"));
+const Salary = lazy(() => import("./pages/Salary"));
+const Budget = lazy(() => import("./pages/Budget"));
+const Goals = lazy(() => import("./pages/Goals"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Settings = lazy(() => import("./pages/Settings"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+const LABELS = {
+  "/": "Personal Finance",
+  "/auth": "Sign in",
+  "/dashboard": "Dashboard",
+  "/transactions": "Transactions",
+  "/salary": "Salary",
+  "/budget": "Budget",
+  "/goals": "Savings goals",
+  "/reports": "Reports",
+  "/settings": "Settings",
+};
 
 function RouteMeta() {
   const location = useLocation();
   useEffect(() => {
-    const labels = { "/": "Personal Finance", "/auth": "Sign in", "/dashboard": "Dashboard", "/transactions": "Transactions", "/salary": "Salary", "/budget": "Budget", "/reports": "Reports", "/settings": "Settings" };
-    document.title = `${labels[location.pathname] || "Not found"} | Ledgerly`;
-    const description = document.querySelector('meta[name="description"]') || document.createElement("meta");
-    description.name = "description";
-    description.content = "Ledgerly is a modern salary, expense, budget, and reporting workspace.";
-    if (!description.parentNode) document.head.appendChild(description);
+    document.title = `${LABELS[location.pathname] || "Not found"} | Ledgerly`;
   }, [location.pathname]);
   return null;
+}
+
+function PageFallback() {
+  return (
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-8" aria-busy="true" aria-label="Loading page">
+      <div className="skeleton h-8 w-56 rounded" />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[1, 2, 3, 4].map((item) => <div key={item} className="skeleton h-24 rounded-lg" />)}
+      </div>
+      <div className="skeleton h-72 rounded-lg" />
+    </div>
+  );
 }
 
 export default function App() {
@@ -35,28 +55,29 @@ export default function App() {
       <AuthProvider>
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <RouteMeta />
-          <Toaster theme="dark" position="top-right" richColors />
-          <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/auth" element={<Auth />} />
-
-          <Route
-            element={
-              <ProtectedRoute>
-                <AppShell />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/transactions" element={<Transactions />} />
-            <Route path="/salary" element={<Salary />} />
-            <Route path="/budget" element={<Budget />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/settings" element={<Settings />} />
-          </Route>
-
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <Toaster position="top-right" richColors closeButton />
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <AppShell />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/transactions" element={<Transactions />} />
+                <Route path="/salary" element={<Salary />} />
+                <Route path="/budget" element={<Budget />} />
+                <Route path="/goals" element={<Goals />} />
+                <Route path="/reports" element={<Reports />} />
+                <Route path="/settings" element={<Settings />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </AuthProvider>
     </ErrorBoundary>

@@ -1,0 +1,1 @@
+{"description":"Ledgerly — personal finance, salary, budgets and savings goals","engines":{"node":">=20"},"name":"ledgerly","private":true,"scripts":{"build":"npm --prefix frontend run build","dev:backend":"npm --prefix backend run dev","dev:frontend":"npm --prefix frontend run dev","start":"npm --prefix backend start","test":"npm --prefix backend test"},"version":"1.1.0"}

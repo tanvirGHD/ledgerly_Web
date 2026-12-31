@@ -41,3 +41,7 @@ Thumbs.db
 !.vscode/extensions.json
 *.swp
 *.swo
+.vite/
+*.pid
+*.seed
+*~

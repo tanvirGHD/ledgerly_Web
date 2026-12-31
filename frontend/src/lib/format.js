@@ -13,12 +13,13 @@ const SYMBOLS = {
 };
 
 export function formatMoney(amount, currency = "BDT") {
-  const symbol = SYMBOLS[currency] || currency + " ";
-  const value = Number(amount || 0).toLocaleString("en-US", {
+  const value = Number(amount || 0);
+  const symbol = SYMBOLS[currency] || `${currency} `;
+  const formatted = Math.abs(value).toLocaleString("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
-  return `${symbol}${value}`;
+  return `${value < 0 ? "−" : ""}${symbol}${formatted}`;
 }
 
 export function monthKey(date = new Date()) {
@@ -26,6 +27,7 @@ export function monthKey(date = new Date()) {
 }
 
 export function formatDate(date) {
+  if (!date) return "—";
   return new Date(date).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" });
 }
 

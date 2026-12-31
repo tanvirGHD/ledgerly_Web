@@ -1,99 +1,107 @@
+"use strict";
+
 const express = require("express");
 const requireAuth = require("../middleware/auth");
 const Salary = require("../models/Salary");
 const Transaction = require("../models/Transaction");
+const { ApiError, asyncHandler } = require("../lib/errors");
+const { parse, requireObjectId, schemas } = require("../lib/validation");
 
 const router = express.Router();
 router.use(requireAuth);
 
-router.get("/", async (req, res, next) => {
-  try {
+function withComputedNet(data) {
+  const net = Math.round((data.gross + data.bonus - data.deductions) * 100) / 100;
+  return { ...data, net };
+}
+
+router.get(
+  "/",
+  asyncHandler(async (req, res) => {
     const salaries = await Salary.find({ owner: req.userId }).sort({ effectiveFrom: -1 });
     res.json({ salaries });
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
-router.post("/", async (req, res, next) => {
-  try {
-    const { source, gross, bonus, deductions, net, effectiveFrom, effectiveTo, notes } = req.body;
-    if (!source || gross == null || net == null || !effectiveFrom) {
-      return res.status(400).json({ message: "source, gross, net and effectiveFrom are required" });
-    }
-    const salary = await Salary.create({
-      owner: req.userId,
-      source,
-      gross,
-      bonus: bonus || 0,
-      deductions: deductions || 0,
-      net,
-      effectiveFrom,
-      effectiveTo: effectiveTo || null,
-      notes,
-    });
+router.post(
+  "/",
+  asyncHandler(async (req, res) => {
+    const data = withComputedNet(parse(schemas.salary, req.body));
+    const salary = await Salary.create({ ...data, owner: req.userId });
     res.status(201).json({ salary });
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
-router.put("/:id", async (req, res, next) => {
-  try {
-    const salary = await Salary.findOneAndUpdate({ _id: req.params.id, owner: req.userId }, req.body, {
-      new: true,
-    });
-    if (!salary) return res.status(404).json({ message: "Salary not found" });
+router.put(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    requireObjectId(req.params.id, "salary id");
+    const data = withComputedNet(parse(schemas.salary, req.body));
+    const salary = await Salary.findOneAndUpdate(
+      { _id: req.params.id, owner: req.userId },
+      { $set: data },
+      { new: true, runValidators: true }
+    );
+    if (!salary) throw new ApiError(404, "Salary not found");
     res.json({ salary });
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
-router.delete("/:id", async (req, res, next) => {
-  try {
+router.delete(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    requireObjectId(req.params.id, "salary id");
     const salary = await Salary.findOneAndDelete({ _id: req.params.id, owner: req.userId });
-    if (!salary) return res.status(404).json({ message: "Salary not found" });
+    if (!salary) throw new ApiError(404, "Salary not found");
     res.json({ message: "Deleted" });
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
-// Post this salary's net amount as an income transaction for the current month
-// (skips if already posted for that month, mirroring the original app's behaviour)
-router.post("/:id/post-to-month", async (req, res, next) => {
-  try {
-    const salary = await Salary.findOne({ _id: req.params.id, owner: req.userId });
-    if (!salary) return res.status(404).json({ message: "Salary not found" });
-
+// Post this salary's net amount as an income transaction for a month
+// (defaults to the current month; skips if already posted for that month).
+router.post(
+  "/:id/post-to-month",
+  asyncHandler(async (req, res) => {
+    requireObjectId(req.params.id, "salary id");
+    const { month } = parse(schemas.postSalary, req.body);
     const now = new Date();
-    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const monthKey =
+      month || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-    if (salary.postedMonths.includes(monthKey)) {
-      return res.status(409).json({ message: "This salary has already been posted for this month" });
+    // Atomically claim the month so double-clicks cannot post twice.
+    const salary = await Salary.findOneAndUpdate(
+      { _id: req.params.id, owner: req.userId, postedMonths: { $ne: monthKey } },
+      { $push: { postedMonths: monthKey } },
+      { new: true }
+    );
+    if (!salary) {
+      const exists = await Salary.exists({ _id: req.params.id, owner: req.userId });
+      if (!exists) throw new ApiError(404, "Salary not found");
+      throw new ApiError(409, "This salary has already been posted for this month");
+    }
+    if (salary.net <= 0) {
+      await Salary.updateOne({ _id: salary._id }, { $pull: { postedMonths: monthKey } });
+      throw new ApiError(400, "Net salary must be greater than zero to post it as income");
     }
 
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    const transaction = await Transaction.create({
-      owner: req.userId,
-      type: "income",
-      amount: salary.net,
-      category: "Salary",
-      date: startOfMonth,
-      paymentMethod: "bank_transfer",
-      source: salary.source,
-      notes: `Monthly salary for ${monthKey}`,
-    });
-
-    salary.postedMonths.push(monthKey);
-    await salary.save();
-
-    res.status(201).json({ transaction, salary });
-  } catch (err) {
-    next(err);
-  }
-});
+    const [year, monthNumber] = monthKey.split("-").map(Number);
+    try {
+      const transaction = await Transaction.create({
+        owner: req.userId,
+        type: "income",
+        amount: salary.net,
+        category: "Salary",
+        date: new Date(year, monthNumber - 1, 1),
+        paymentMethod: "bank_transfer",
+        source: salary.source,
+        notes: `Monthly salary for ${monthKey}`,
+      });
+      res.status(201).json({ transaction, salary });
+    } catch (err) {
+      await Salary.updateOne({ _id: salary._id }, { $pull: { postedMonths: monthKey } });
+      throw err;
+    }
+  })
+);
 
 module.exports = router;

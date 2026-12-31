@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { toast } from "sonner";
-import api from "../lib/api";
+import api, { apiErrorMessage } from "../lib/api";
 
 const PAYMENT_METHODS = ["cash", "card", "bank_transfer", "upi", "other"];
 
 export default function TransactionDialog({ open, onClose, onSaved, categories, existing }) {
   const [form, setForm] = useState(blank());
+  const [busy, setBusy] = useState(false);
 
   function blank() {
     return {
@@ -51,10 +52,11 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!form.amount || !form.category || !form.date) {
-      toast.error("Amount, category and date are required");
+    if (!form.amount || Number(form.amount) <= 0 || !form.category || !form.date) {
+      toast.error("Enter an amount greater than zero, a category and a date");
       return;
     }
+    setBusy(true);
     try {
       if (existing) {
         await api.put(`/transactions/${existing._id}`, form);
@@ -66,7 +68,9 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not save transaction");
+      toast.error(apiErrorMessage(err, "Could not save transaction"));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -75,7 +79,7 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
   return createPortal(
     (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 px-4 py-4 sm:py-8" role="presentation">
-      <div className="modal-panel mx-auto my-auto max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-md border border-ink-700/60 bg-ink-900">
+      <div role="dialog" aria-modal="true" aria-label={existing ? "Edit transaction" : "Add transaction"} className="modal-panel mx-auto my-auto max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-md border border-ink-700/60 bg-ink-900">
         <div className="flex items-center justify-between px-5 py-4 border-b border-ink-700/60">
           <h3 className="font-display text-lg">{existing ? "Edit transaction" : "Add transaction"}</h3>
           <button type="button" onClick={onClose} className="rounded-md p-1 text-paper-400 hover:bg-ink-800 hover:text-paper-100" aria-label="Close transaction dialog">
@@ -89,7 +93,7 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
               <button
                 type="button"
                 key={t}
-                onClick={() => setForm((f) => ({ ...f, type: t, category: "" }))}
+                onClick={() => setForm((f) => ({ ...f, type: t, category: categories?.find((c) => c.type === t)?.name || "" }))}
                 className={`flex-1 py-2 capitalize ${
                   form.type === t ? "bg-gold-500 text-ink-950" : "text-paper-400"
                 }`}
@@ -103,7 +107,7 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
             <Field label="Amount">
               <input
                 type="number"
-                min="0"
+                min="0.01" required
                 step="0.01"
                 value={form.amount}
                 onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
@@ -163,8 +167,8 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
             />
           </Field>
 
-          <button className="w-full bg-gold-500 text-ink-950 rounded py-2 text-sm font-medium hover:bg-gold-400">
-            {existing ? "Save changes" : "Add transaction"}
+          <button disabled={busy} className="btn-primary w-full">
+            {busy ? "Saving…" : existing ? "Save changes" : "Add transaction"}
           </button>
         </form>
       </div>

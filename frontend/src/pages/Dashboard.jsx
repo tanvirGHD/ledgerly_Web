@@ -25,7 +25,8 @@ export default function Dashboard() {
   const currency = user?.currency || "BDT";
   const currentMonth = new Date().toLocaleString("en-US", { month: "long", year: "numeric" });
 
-  useEffect(() => {
+  function load() {
+    setError(false);
     Promise.all([
       api.get("/reports/dashboard"),
       api.get("/budgets", { params: { month: monthKey() } }),
@@ -35,12 +36,14 @@ export default function Dashboard() {
         setBudgets(budget.data.budgets);
       })
       .catch(() => setError(true));
-  }, []);
+  }
 
-  if (error) return <DashboardErrorState onRetry={() => window.location.reload()} />;
+  useEffect(load, []);
+
+  if (error) return <DashboardErrorState onRetry={load} />;
   if (!data) return <DashboardSkeleton />;
 
-  const { kpis, trend, categoryBreakdown, recentTransactions } = data;
+  const { kpis, trend, categoryBreakdown, recentTransactions, goals = [] } = data;
   const noTransactionsThisMonth = Number(kpis.monthIncome) === 0 && Number(kpis.monthExpense) === 0;
   const totalBudget = budgets.find((item) => !item.category);
   const budgetPercent = totalBudget ? Math.min(100, (totalBudget.spent / totalBudget.limit) * 100 || 0) : 0;
@@ -59,7 +62,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <section className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="stagger grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Total balance" value={formatMoney(kpis.balance, currency)} accent="text-gold-400" />
         <Kpi label="Income this month" value={formatMoney(kpis.monthIncome, currency)} accent="text-sage-400" helperText={noTransactionsThisMonth ? "No transactions this month" : undefined} />
         <Kpi label="Expenses this month" value={formatMoney(kpis.monthExpense, currency)} accent="text-brick-400" helperText={noTransactionsThisMonth ? "No transactions this month" : undefined} />
@@ -76,7 +79,7 @@ export default function Dashboard() {
               <CartesianGrid stroke="rgb(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="month" stroke="rgb(var(--chart-axis))" fontSize={11} tickLine={false} axisLine={false} />
               <YAxis domain={[0, "dataMax"]} allowDecimals={false} tickCount={5} tickFormatter={formatChartValue} stroke="rgb(var(--chart-axis))" fontSize={11} tickLine={false} axisLine={false} width={52} />
-              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value, name) => [formatMoney(value, currency), name === "income" ? "Income" : "Expenses"]} labelFormatter={(label) => `${label} 2026`} />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value, name) => [formatMoney(value, currency), name === "income" ? "Income" : "Expenses"]} labelFormatter={(_, payload) => payload?.[0]?.payload?.label || ""} />
               <Area type="monotone" dataKey="income" stroke="none" fill="url(#cashFlowIncome)" fillOpacity={1} isAnimationActive animationDuration={450} />
               <Line type="monotone" dataKey="income" stroke="rgb(var(--chart-income))" strokeWidth={2.5} dot={{ r: 3, fill: "rgb(var(--chart-income))", strokeWidth: 0 }} activeDot={{ r: 5 }} />
               <Line type="monotone" dataKey="expense" stroke="rgb(var(--chart-expense))" strokeWidth={2.5} dot={{ r: 3, fill: "rgb(var(--chart-expense))", strokeWidth: 0 }} activeDot={{ r: 5 }} />
@@ -87,7 +90,7 @@ export default function Dashboard() {
 
         <Panel title="Budget status" action={<Link to="/budget" className="text-xs text-gold-400 hover:text-gold-300">Manage</Link>}>
           {totalBudget ? <div className="flex h-full min-h-[286px] flex-col justify-between">
-            <div><div className="mb-5 flex items-start justify-between gap-3"><div><p className="text-sm text-paper-400">Overall monthly limit</p><p className="mt-1 font-display text-2xl font-semibold text-paper-100">{formatMoney(totalBudget.limit, currency)}</p></div><span className={`rounded-md px-2 py-1 text-xs font-medium ${budgetOver ? "bg-brick-500/15 text-brick-400" : "bg-sage-500/15 text-sage-400"}`}>{budgetOver ? "Over budget" : "On track"}</span></div><div className="h-2 overflow-hidden rounded-full bg-ink-800"><div className={`h-full rounded-full ${budgetOver ? "bg-brick-500" : "bg-gold-500"}`} style={{ width: `${budgetPercent}%` }} /></div><div className="mt-2 flex justify-between text-xs text-paper-400"><span>{formatMoney(totalBudget.spent, currency)} spent</span><span>{Math.round(budgetPercent)}%</span></div></div>
+            <div><div className="mb-5 flex items-start justify-between gap-3"><div><p className="text-sm text-paper-400">Overall monthly limit</p><p className="mt-1 font-display text-2xl font-semibold text-paper-100">{formatMoney(totalBudget.limit, currency)}</p></div><span className={`rounded-md px-2 py-1 text-xs font-medium ${budgetOver ? "bg-brick-500/15 text-brick-400" : "bg-sage-500/15 text-sage-400"}`}>{budgetOver ? "Over budget" : "On track"}</span></div><div className="h-2 overflow-hidden rounded-full bg-ink-800"><div className={`progress-animated h-full rounded-full ${budgetOver ? "bg-brick-500" : "bg-gold-500"}`} style={{ width: `${budgetPercent}%` }} /></div><div className="mt-2 flex justify-between text-xs text-paper-400"><span>{formatMoney(totalBudget.spent, currency)} spent</span><span>{Math.round(budgetPercent)}%</span></div></div>
             <div className="border-t border-ink-700/60 pt-4"><p className="text-xs uppercase tracking-[0.12em] text-paper-600">Remaining</p><p className={`mt-1 font-display text-xl font-semibold ${budgetOver ? "text-brick-400" : "text-sage-400"}`}>{formatMoney(Math.abs(totalBudget.limit - totalBudget.spent), currency)}</p><p className="mt-1 text-xs text-paper-400">{budgetOver ? "Amount over your limit" : "Available for the rest of the month"}</p></div>
           </div> : <EmptyBudget />}
         </Panel>
@@ -102,6 +105,34 @@ export default function Dashboard() {
           {categoryBreakdown.length === 0 ? <p className="py-14 text-center text-sm text-paper-400">No expenses logged yet this month.</p> : <div className="flex flex-col gap-4 sm:flex-row sm:items-center xl:flex-col xl:items-stretch"><ResponsiveContainer width="100%" height={180}><PieChart><Pie data={categoryBreakdown} dataKey="value" nameKey="category" innerRadius={52} outerRadius={78} paddingAngle={3} stroke="none">{categoryBreakdown.map((item, index) => <Cell key={item.category} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}</Pie><Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value, name) => [formatMoney(value, currency), name]} /></PieChart></ResponsiveContainer><div className="grid grid-cols-2 gap-x-4 gap-y-2">{categoryBreakdown.slice(0, 6).map((item, index) => <div key={item.category} className="flex min-w-0 items-center gap-2 text-xs"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} /><span className="truncate text-paper-400">{item.category}</span><span className="ml-auto text-right font-tabular text-paper-200">{formatMoney(item.value, currency)}</span></div>)}</div></div>}
         </Panel>
       </section>
+
+      <Panel title="Savings goals" action={<Link to="/goals" className="text-xs text-gold-400 hover:text-gold-300">Manage goals</Link>}>
+        {goals.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <p className="text-sm text-paper-200">No savings goal yet</p>
+            <p className="mt-1 max-w-xs text-xs leading-relaxed text-paper-400">Set a target — an emergency fund, a trip, a new laptop — and track contributions toward it.</p>
+            <Link to="/goals" className="btn-primary mt-4 !px-3.5 !py-2 !text-xs">Create a goal</Link>
+          </div>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-3">
+            {goals.map((goal) => (
+              <div key={goal._id} className="min-w-0">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="truncate text-sm font-medium text-paper-100">{goal.name}</p>
+                  <p className="shrink-0 text-xs font-tabular text-paper-400">{goal.progressPercent}%</p>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink-800" role="progressbar" aria-valuenow={goal.progressPercent} aria-valuemin="0" aria-valuemax="100" aria-label={`${goal.name} progress`}>
+                  <div className="progress-animated h-full rounded-full bg-gold-500" style={{ width: `${goal.progressPercent}%` }} />
+                </div>
+                <p className="mt-2 text-xs font-tabular text-paper-400">
+                  {formatMoney(goal.savedAmount, currency)} of {formatMoney(goal.targetAmount, currency)}
+                  {goal.deadline ? ` · by ${formatDate(goal.deadline)}` : ""}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

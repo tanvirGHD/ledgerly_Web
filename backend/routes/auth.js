@@ -1,227 +1,263 @@
+"use strict";
+
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const User = require("../models/User");
-const Category = require("../models/Category");
 const requireAuth = require("../middleware/auth");
+const { ApiError, asyncHandler } = require("../lib/errors");
+const { parse, schemas } = require("../lib/validation");
+const { toPublicUser } = require("../lib/serializers");
+const { setSessionCookie, clearSessionCookie } = require("../lib/session");
+const { ensureDefaultCategories } = require("../lib/defaultCategories");
+const { sendPasswordResetEmail } = require("../lib/mailer");
+const {
+  OAUTH_COOKIE,
+  createPkcePair,
+  createState,
+  signPayload,
+  verifyPayload,
+  timingSafeStringEqual,
+} = require("../lib/oauth");
 
 const router = express.Router();
-const normalizeUrl = (url) => url.trim().replace(/\/+$/, "");
-const CLIENT_URL = normalizeUrl(
-  process.env.CLIENT_URL ||
-    (process.env.NODE_ENV === "production"
-      ? "https://leafy-meerkat-603428.netlify.app"
-      : "http://localhost:5173")
-);
-const API_URL = normalizeUrl(
-  process.env.API_URL ||
-    (process.env.NODE_ENV === "production"
-      ? "https://ledgerly-web-nine.vercel.app"
-      : "http://localhost:5000")
-);
+const BCRYPT_COST = 12;
+// Compared against when an account does not exist (or has no password) so
+// sign-in timing does not reveal which emails are registered.
+const DUMMY_HASH = bcrypt.hashSync("ledgerly-timing-equalisation", BCRYPT_COST);
 
-const DEFAULT_CATEGORIES = [
-  { name: "Food", type: "expense" },
-  { name: "Rent", type: "expense" },
-  { name: "Shopping", type: "expense" },
-  { name: "Bills", type: "expense" },
-  { name: "Medical", type: "expense" },
-  { name: "Transport", type: "expense" },
-  { name: "Entertainment", type: "expense" },
-  { name: "Others", type: "expense" },
-  { name: "Salary", type: "income" },
-  { name: "Freelance", type: "income" },
-  { name: "Other Income", type: "income" },
-];
+const configOf = (req) => req.app.locals.config;
 
-function signToken(user) {
-  return jwt.sign({ sub: user._id.toString() }, process.env.JWT_SECRET, { expiresIn: "30d" });
-}
+/* ---------------- Google OAuth (authorization code + state + PKCE) ---------------- */
 
 router.get("/google", (req, res) => {
-  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
-    return res.redirect(`${CLIENT_URL}/auth?oauth=unavailable`);
+  const config = configOf(req);
+  if (!config.google.enabled) {
+    return res.redirect(`${config.clientUrl}/auth?oauth=unavailable`);
   }
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${API_URL}/api/auth/google/callback`;
+  const state = createState();
+  const { verifier, challenge } = createPkcePair();
+  const payload = signPayload({ state, verifier, exp: Date.now() + 10 * 60 * 1000 }, config.jwtSecret);
+  res.cookie(OAUTH_COOKIE, payload, {
+    httpOnly: true,
+    secure: config.isProduction,
+    sameSite: "lax",
+    path: "/api/auth/google",
+    maxAge: 10 * 60 * 1000,
+  });
   const params = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID,
-    redirect_uri: redirectUri,
+    client_id: config.google.clientId,
+    redirect_uri: config.google.redirectUri,
     response_type: "code",
     scope: "openid email profile",
-    access_type: "offline",
+    state,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
     prompt: "select_account",
   });
-  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+  return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
 });
 
-router.get("/google/callback", async (req, res, next) => {
-  try {
-    const redirectBase = CLIENT_URL;
-    if (!req.query.code) return res.redirect(`${redirectBase}/auth?oauth=failed`);
-    const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${API_URL}/api/auth/google/callback`;
+router.get(
+  "/google/callback",
+  asyncHandler(async (req, res) => {
+    const config = configOf(req);
+    const fail = (code) => res.redirect(`${config.clientUrl}/auth?oauth=${code}`);
+    res.clearCookie(OAUTH_COOKIE, { httpOnly: true, sameSite: "lax", path: "/api/auth/google" });
+
+    if (!config.google.enabled) return fail("unavailable");
+    if (req.query.error) return fail(req.query.error === "access_denied" ? "cancelled" : "failed");
+    if (!req.query.code || !req.query.state) return fail("failed");
+
+    const stored = verifyPayload(req.cookies?.[OAUTH_COOKIE], config.jwtSecret);
+    if (!stored || stored.exp < Date.now() || !timingSafeStringEqual(stored.state, req.query.state)) {
+      return fail("invalid_state");
+    }
+
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ code: req.query.code, client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, redirect_uri: redirectUri, grant_type: "authorization_code" }),
+      body: new URLSearchParams({
+        code: String(req.query.code),
+        client_id: config.google.clientId,
+        client_secret: config.google.clientSecret,
+        redirect_uri: config.google.redirectUri,
+        grant_type: "authorization_code",
+        code_verifier: stored.verifier,
+      }),
     });
-    const tokens = await tokenResponse.json();
-    if (!tokens.access_token) return res.redirect(`${redirectBase}/auth?oauth=failed`);
-    const profileResponse = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: `Bearer ${tokens.access_token}` } });
-    const profile = await profileResponse.json();
-    if (!profile.email) return res.redirect(`${redirectBase}/auth?oauth=failed`);
-    let user = await User.findOne({ email: profile.email.toLowerCase() });
+    const tokens = await tokenResponse.json().catch(() => ({}));
+    if (!tokenResponse.ok || !tokens.access_token) return fail("failed");
+
+    const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+    });
+    const profile = await profileResponse.json().catch(() => ({}));
+    if (!profileResponse.ok || !profile.sub || !profile.email) return fail("failed");
+    const emailVerified = profile.email_verified === true || profile.email_verified === "true";
+    if (!emailVerified) return fail("unverified_email");
+
+    const email = String(profile.email).toLowerCase();
+    let user = await User.findOne({ googleId: profile.sub });
     if (!user) {
-      user = await User.create({ displayName: profile.name || profile.email.split("@")[0], email: profile.email.toLowerCase(), passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10) });
-      await ensureDefaultCategories();
+      const byEmail = await User.findOne({ email });
+      if (byEmail && byEmail.googleId && byEmail.googleId !== profile.sub) return fail("conflict");
+      if (byEmail) {
+        // Linking is safe here: Google has verified ownership of this email.
+        byEmail.googleId = profile.sub;
+        if (!byEmail.avatarUrl && profile.picture) byEmail.avatarUrl = profile.picture;
+        user = await byEmail.save();
+      } else {
+        user = await User.create({
+          displayName: profile.name || email.split("@")[0],
+          email,
+          passwordHash: null,
+          googleId: profile.sub,
+          avatarUrl: profile.picture || null,
+        });
+        await ensureDefaultCategories();
+      }
+    } else if (profile.picture && user.avatarUrl !== profile.picture) {
+      user.avatarUrl = profile.picture;
+      await user.save();
     }
-    res.redirect(`${redirectBase}/auth?token=${signToken(user)}`);
-  } catch (err) {
-    next(err);
-  }
-});
 
-function toPublicUser(user) {
-  return {
-    id: user._id,
-    displayName: user.displayName,
-    email: user.email,
-    currency: user.currency,
-    role: user.role,
-  };
-}
+    setSessionCookie(res, user, config);
+    return res.redirect(`${config.clientUrl}/dashboard`);
+  })
+);
 
-// Ensure the shared default categories exist (idempotent, runs once lazily)
-async function ensureDefaultCategories() {
-  const count = await Category.countDocuments({ isDefault: true });
-  if (count === 0) {
-    await Category.insertMany(DEFAULT_CATEGORIES.map((c) => ({ ...c, isDefault: true })));
-  }
-}
+/* ---------------- Email + password ---------------- */
 
-router.post("/signup", async (req, res, next) => {
-  try {
-    const { displayName, email, password, currency } = req.body;
-    if (!displayName || !email || !password) {
-      return res.status(400).json({ message: "Display name, email and password are required" });
-    }
-    const existing = await User.findOne({ email: email.toLowerCase() });
-    if (existing) return res.status(409).json({ message: "An account with this email already exists" });
+router.post(
+  "/signup",
+  asyncHandler(async (req, res) => {
+    const config = configOf(req);
+    const { displayName, email, password, currency } = parse(schemas.signup, req.body);
+    const existing = await User.findOne({ email });
+    if (existing) throw new ApiError(409, "An account with this email already exists. Try signing in instead.");
 
-    const passwordHash = await bcrypt.hash(password, 10);
     const user = await User.create({
       displayName,
-      email: email.toLowerCase(),
-      passwordHash,
-      currency: currency || "BDT",
+      email,
+      passwordHash: await bcrypt.hash(password, BCRYPT_COST),
+      currency,
     });
-
     await ensureDefaultCategories();
+    setSessionCookie(res, user, config);
+    res.status(201).json({ user: toPublicUser(user) });
+  })
+);
 
-    const token = signToken(user);
-    res.status(201).json({ token, user: toPublicUser(user) });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post("/signin", async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email: (email || "").toLowerCase() });
-    if (!user) return res.status(401).json({ message: "Invalid email or password" });
-
-    const ok = await bcrypt.compare(password, user.passwordHash);
-    if (!ok) return res.status(401).json({ message: "Invalid email or password" });
-
-    const token = signToken(user);
-    res.json({ token, user: toPublicUser(user) });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post("/forgot-password", async (req, res, next) => {
-  try {
-    const email = (req.body.email || "").toLowerCase().trim();
+router.post(
+  "/signin",
+  asyncHandler(async (req, res) => {
+    const config = configOf(req);
+    const { email, password } = parse(schemas.signin, req.body);
     const user = await User.findOne({ email });
-    const response = { message: "If an account exists, reset instructions are ready." };
+    const ok = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
+    if (!user || !user.passwordHash || !ok) {
+      throw new ApiError(401, "Invalid email or password");
+    }
+    setSessionCookie(res, user, config);
+    res.json({ user: toPublicUser(user) });
+  })
+);
 
-    if (user) {
+router.post("/logout", (req, res) => {
+  clearSessionCookie(res, configOf(req));
+  res.json({ message: "Signed out" });
+});
+
+router.post(
+  "/forgot-password",
+  asyncHandler(async (req, res) => {
+    const config = configOf(req);
+    const { email } = parse(schemas.forgotPassword, req.body);
+    // Always the same response, and the reset token is only ever emailed —
+    // never returned by the API.
+    const generic = {
+      message: "If an account exists for that email, password reset instructions are on their way.",
+    };
+    const user = await User.findOne({ email });
+    if (user && config.smtp.enabled) {
       const resetToken = crypto.randomBytes(32).toString("hex");
       user.resetPasswordToken = crypto.createHash("sha256").update(resetToken).digest("hex");
-      user.resetPasswordExpires = Date.now() + 60 * 60 * 1000;
+      user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000);
       await user.save();
-      response.resetToken = resetToken;
+      const resetUrl = `${config.clientUrl}/auth?mode=reset&token=${resetToken}`;
+      try {
+        await sendPasswordResetEmail(config, user, resetUrl);
+      } catch (err) {
+        console.error("Failed to send password reset email:", err.message);
+      }
+    } else if (user && !config.smtp.enabled) {
+      console.warn("Password reset requested but SMTP is not configured; no email was sent.");
     }
+    res.json(generic);
+  })
+);
 
-    res.json(response);
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post("/reset-password", async (req, res, next) => {
-  try {
-    const { token, newPassword } = req.body;
-    if (!token || !newPassword || newPassword.length < 6) {
-      return res.status(400).json({ message: "A valid reset token and password of at least 6 characters are required" });
-    }
-
+router.post(
+  "/reset-password",
+  asyncHandler(async (req, res) => {
+    const { token, newPassword } = parse(schemas.resetPassword, req.body);
     const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
     const user = await User.findOne({
       resetPasswordToken: hashedToken,
       resetPasswordExpires: { $gt: new Date() },
     });
-    if (!user) return res.status(400).json({ message: "This reset link is invalid or expired" });
+    if (!user) throw new ApiError(400, "This reset link is invalid or has expired. Request a new one.");
 
-    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
-    res.json({ message: "Password reset" });
-  } catch (err) {
-    next(err);
-  }
+    res.json({ message: "Password reset. Sign in with your new password." });
+  })
+);
+
+/* ---------------- Current user ---------------- */
+
+router.get("/me", requireAuth, (req, res) => {
+  res.json({ user: toPublicUser(req.user) });
 });
 
-router.get("/me", requireAuth, async (req, res, next) => {
-  try {
-    const user = await User.findById(req.userId);
-    if (!user) return res.status(404).json({ message: "User not found" });
-    res.json({ user: toPublicUser(user) });
-  } catch (err) {
-    next(err);
-  }
-});
+router.patch(
+  "/me",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const updates = parse(schemas.updateProfile, req.body);
+    Object.assign(req.user, updates);
+    await req.user.save();
+    res.json({ user: toPublicUser(req.user) });
+  })
+);
 
-router.patch("/me", requireAuth, async (req, res, next) => {
-  try {
-    const { displayName, currency } = req.body;
-    const user = await User.findByIdAndUpdate(
-      req.userId,
-      { ...(displayName && { displayName }), ...(currency && { currency }) },
-      { new: true }
-    );
-    res.json({ user: toPublicUser(user) });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post("/change-password", requireAuth, async (req, res, next) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
-    const user = await User.findById(req.userId);
-    const ok = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!ok) return res.status(400).json({ message: "Current password is incorrect" });
-
-    user.passwordHash = await bcrypt.hash(newPassword, 10);
+router.post(
+  "/change-password",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const config = configOf(req);
+    const { currentPassword, newPassword } = parse(schemas.changePassword, req.body);
+    const user = req.user;
+    if (user.passwordHash) {
+      if (!currentPassword) throw new ApiError(400, "Enter your current password");
+      const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!ok) throw new ApiError(400, "Current password is incorrect");
+      if (await bcrypt.compare(newPassword, user.passwordHash)) {
+        throw new ApiError(400, "Choose a password different from your current one");
+      }
+    }
+    // Google-only accounts reach here without a current password: this sets one.
+    user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
-    res.json({ message: "Password updated" });
-  } catch (err) {
-    next(err);
-  }
-});
+    // Keep this device signed in; every other session is now invalid.
+    setSessionCookie(res, user, config);
+    res.json({ message: "Password updated", user: toPublicUser(user) });
+  })
+);
 
 module.exports = router;

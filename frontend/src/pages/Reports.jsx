@@ -1,126 +1,182 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Download } from "lucide-react";
+import { toast } from "sonner";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from "recharts";
-import api from "../lib/api";
+import api, { apiErrorMessage, downloadFromApi } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { formatMoney } from "../lib/format";
 import Panel from "../components/Panel";
+import Kpi from "../components/Kpi";
+import { EmptyState, ErrorState, LoadingSkeleton, PageHeader } from "../components/StateViews";
 
 const RANGES = [
-  { key: "7d", label: "7d" },
-  { key: "4w", label: "4w" },
-  { key: "6m", label: "6m" },
-  { key: "year", label: "Year" },
+  { key: "7d", label: "7 days" },
+  { key: "4w", label: "4 weeks" },
+  { key: "6m", label: "6 months" },
+  { key: "year", label: "This year" },
 ];
 
-const PIE_COLORS = ["#18A875", "#42C28F", "#D96560", "#78BE94", "#10835B", "#A8CDBA", "#F08A83", "#52665C"];
+const PIE_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `rgb(var(--pie-color-${n}))`);
+const TOOLTIP_STYLE = {
+  background: "rgb(var(--chart-tooltip))",
+  border: "1px solid rgb(var(--chart-tooltip-border))",
+  borderRadius: 6,
+  color: "rgb(var(--paper-100))",
+  fontSize: 12,
+};
 
 export default function Reports() {
   const { user } = useAuth();
   const currency = user?.currency || "BDT";
   const [range, setRange] = useState("7d");
   const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    api.get("/reports/range", { params: { range } }).then((res) => setData(res.data));
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await api.get("/reports/range", { params: { range } });
+      setData(res.data);
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not load this report."));
+    } finally {
+      setLoading(false);
+    }
   }, [range]);
 
-  function exportCsv() {
+  useEffect(() => { load(); }, [load]);
+
+  async function exportCsv() {
     if (!data) return;
-    const rows = [["Date", "Type", "Amount", "Category", "Payment Method", "Notes", "Source"]];
-    data.transactions.forEach((t) => {
-      rows.push([
-        new Date(t.date).toISOString().slice(0, 10),
-        t.type,
-        t.amount,
-        t.category,
-        t.paymentMethod,
-        (t.notes || "").replace(/,/g, " "),
-        (t.source || "").replace(/,/g, " "),
-      ]);
-    });
-    const csv = rows.map((r) => r.join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `ledgerly-transactions-${range}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      await downloadFromApi("/transactions/export.csv", `ledgerly-transactions-${range}.csv`, {
+        from: data.from.slice(0, 10),
+        to: data.to.slice(0, 10),
+      });
+      toast.success("CSV export downloaded");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Could not export transactions"));
+    }
   }
+
+  const hasData = data && data.totals.count > 0;
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="font-display text-2xl text-paper-100">Reports</h1>
-          <p className="text-sm text-paper-400">Trends and breakdowns across the period you choose.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex border border-ink-700/60 rounded overflow-hidden text-sm">
-            {RANGES.map((r) => (
-              <button
-                key={r.key}
-                onClick={() => setRange(r.key)}
-                className={`px-3 py-1.5 ${range === r.key ? "bg-gold-500 text-ink-950" : "text-paper-400"}`}
-              >
-                {r.label}
-              </button>
-            ))}
+      <PageHeader
+        title="Reports"
+        subtitle="Trends and breakdowns across the period you choose."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex overflow-hidden rounded-md border border-ink-700/60 text-sm" role="group" aria-label="Report range">
+              {RANGES.map((r) => (
+                <button
+                  key={r.key}
+                  onClick={() => setRange(r.key)}
+                  aria-pressed={range === r.key}
+                  className={`px-3 py-2 ${range === r.key ? "bg-gold-500 font-medium text-ink-950" : "text-paper-400 hover:bg-ink-800 hover:text-paper-100"}`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <button onClick={exportCsv} disabled={!hasData} className="btn-secondary disabled:cursor-not-allowed disabled:opacity-60">
+              <Download size={15} aria-hidden="true" /> Export CSV
+            </button>
           </div>
-          <button onClick={exportCsv} className="flex items-center gap-2 border border-ink-700/60 rounded px-3 py-1.5 text-sm text-paper-200 hover:bg-ink-800">
-            <Download size={14} /> Export CSV
-          </button>
-        </div>
-      </div>
+        }
+      />
 
-      {!data ? (
-        <p className="text-sm text-paper-400">Loading report…</p>
+      {error ? (
+        <ErrorState title="We couldn't load this report." message={error} onRetry={load} />
+      ) : loading || !data ? (
+        <LoadingSkeleton rows={4} label="Loading report" />
+      ) : !hasData ? (
+        <Panel>
+          <EmptyState
+            title="Nothing to report in this period"
+            message="Add income or expenses, or choose a longer range, and your trends will appear here."
+          />
+        </Panel>
       ) : (
-        <div className="grid lg:grid-cols-3 gap-6">
-          <Panel title="Income vs expense by day" className="lg:col-span-2">
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={data.series} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <CartesianGrid stroke="#304139" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="date" stroke="#73867A" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis domain={[0, "dataMax"]} allowDecimals={false} tickCount={5} tickFormatter={formatChartValue} stroke="#73867A" fontSize={11} tickLine={false} axisLine={false} width={42} />
-                <Tooltip
-                  contentStyle={{ background: "#17201C", border: "1px solid #52665C", borderRadius: 6, fontSize: 12 }}
-                  formatter={(v, name) => [formatMoney(v, currency), name === "income" ? "Income" : "Expenses"]}
-                />
-                <Bar dataKey="income" fill="#18A875" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="expense" fill="#D96560" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </Panel>
+        <>
+          <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Kpi label="Income in period" value={formatMoney(data.totals.income, currency)} accent="text-sage-400" />
+            <Kpi label="Expenses in period" value={formatMoney(data.totals.expense, currency)} accent="text-brick-400" />
+            <Kpi
+              label="Net in period"
+              value={formatMoney(data.totals.income - data.totals.expense, currency)}
+              helperText={`${data.totals.count} transactions`}
+            />
+          </section>
 
-          <Panel title="Expenses by category">
-            {data.categoryBreakdown.length === 0 ? (
-              <p className="text-sm text-paper-400 py-16 text-center">No expenses in this range.</p>
-            ) : (
-              <ResponsiveContainer width="100%" height={240}>
-                <PieChart>
-                  <Pie data={data.categoryBreakdown} dataKey="value" nameKey="category" innerRadius={55} outerRadius={88} paddingAngle={3} stroke="none">
-                    {data.categoryBreakdown.map((item, i) => (
-                      <Cell key={item.category} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
+          <div className="grid min-w-0 gap-5 lg:grid-cols-3">
+            <Panel title="Income vs expense by day" className="min-w-0 lg:col-span-2">
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={data.series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid stroke="rgb(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="date" stroke="rgb(var(--chart-axis))" fontSize={11} tickLine={false} axisLine={false} tickFormatter={shortDate} minTickGap={24} />
+                  <YAxis domain={[0, "dataMax"]} allowDecimals={false} tickCount={5} tickFormatter={formatChartValue} stroke="rgb(var(--chart-axis))" fontSize={11} tickLine={false} axisLine={false} width={48} />
                   <Tooltip
-                    contentStyle={{ background: "#17201C", border: "1px solid #52665C", borderRadius: 6, fontSize: 12 }}
-                    formatter={(v, name) => [formatMoney(v, currency), name]}
+                    contentStyle={TOOLTIP_STYLE}
+                    formatter={(v, name) => [formatMoney(v, currency), name === "income" ? "Income" : "Expenses"]}
                   />
-                </PieChart>
+                  <Bar dataKey="income" fill="rgb(var(--chart-income))" radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="expense" fill="rgb(var(--chart-expense))" radius={[3, 3, 0, 0]} />
+                </BarChart>
               </ResponsiveContainer>
-            )}
-            {data.categoryBreakdown.length > 0 && <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-ink-700/60 pt-4">{data.categoryBreakdown.map((item, index) => <div key={item.category} className="flex min-w-0 items-center gap-2 text-xs"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} /><span className="truncate text-paper-400">{item.category}</span><span className="ml-auto text-right font-tabular text-paper-200">{formatMoney(item.value, currency)}</span></div>)}</div>}
-          </Panel>
-        </div>
+            </Panel>
+
+            <Panel title="Expenses by category" className="min-w-0">
+              {data.categoryBreakdown.length === 0 ? (
+                <p className="py-16 text-center text-sm text-paper-400">No expenses in this range.</p>
+              ) : (
+                <>
+                  <ResponsiveContainer width="100%" height={230}>
+                    <PieChart>
+                      <Pie data={data.categoryBreakdown} dataKey="value" nameKey="category" innerRadius={55} outerRadius={86} paddingAngle={3} stroke="none">
+                        {data.categoryBreakdown.map((item, i) => (
+                          <Cell key={item.category} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v, name) => [formatMoney(v, currency), name]} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-2 border-t border-ink-700/60 pt-4 min-[420px]:grid-cols-2">
+                    {data.categoryBreakdown.map((item, index) => (
+                      <div key={item.category} className="flex min-w-0 items-center gap-2 text-xs">
+                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} />
+                        <span className="truncate text-paper-400">{item.category}</span>
+                        <span className="ml-auto text-right font-tabular text-paper-200">{formatMoney(item.value, currency)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </Panel>
+          </div>
+        </>
       )}
     </div>
   );
+}
+
+function shortDate(value) {
+  const date = new Date(`${value}T00:00:00`);
+  return date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
 function formatChartValue(value) {

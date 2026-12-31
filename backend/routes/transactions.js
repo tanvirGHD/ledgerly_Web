@@ -1,79 +1,127 @@
+"use strict";
+
 const express = require("express");
+const mongoose = require("mongoose");
 const requireAuth = require("../middleware/auth");
 const Transaction = require("../models/Transaction");
+const { ApiError, asyncHandler } = require("../lib/errors");
+const { parse, requireObjectId, escapeRegExp, schemas } = require("../lib/validation");
+const { csvRow } = require("../lib/csv");
 
 const router = express.Router();
 router.use(requireAuth);
 
-// GET /api/transactions?type=&category=&from=&to=&search=
-router.get("/", async (req, res, next) => {
-  try {
-    const { type, category, from, to, search } = req.query;
-    const filter = { owner: req.userId };
-
-    if (type) filter.type = type;
-    if (category) filter.category = category;
-    if (from || to) {
-      filter.date = {};
-      if (from) filter.date.$gte = new Date(from);
-      if (to) filter.date.$lte = new Date(to);
+function buildFilter(owner, query) {
+  const filter = { owner: new mongoose.Types.ObjectId(owner) };
+  if (query.type) filter.type = query.type;
+  if (query.category) filter.category = query.category;
+  if (query.from || query.to) {
+    filter.date = {};
+    if (query.from) filter.date.$gte = query.from;
+    if (query.to) {
+      const end = new Date(query.to);
+      // A bare date from the UI means "through the end of that day".
+      if (end.getUTCHours() === 0 && end.getUTCMinutes() === 0) end.setUTCHours(23, 59, 59, 999);
+      filter.date.$lte = end;
     }
-    if (search) {
-      const re = new RegExp(search, "i");
-      filter.$or = [{ notes: re }, { source: re }, { category: re }];
-    }
-
-    const transactions = await Transaction.find(filter).sort({ date: -1, createdAt: -1 });
-    res.json({ transactions });
-  } catch (err) {
-    next(err);
   }
-});
+  if (query.search) {
+    const re = new RegExp(escapeRegExp(query.search), "i");
+    filter.$or = [{ notes: re }, { source: re }, { category: re }];
+  }
+  return filter;
+}
 
-router.post("/", async (req, res, next) => {
-  try {
-    const { type, amount, category, date, paymentMethod, notes, source } = req.body;
-    if (!type || !amount || !category || !date) {
-      return res.status(400).json({ message: "type, amount, category and date are required" });
+router.get(
+  "/export.csv",
+  asyncHandler(async (req, res) => {
+    const query = parse(schemas.transactionQuery, req.query);
+    const filter = buildFilter(req.userId, query);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="ledgerly-transactions.csv"');
+    res.write(`${csvRow(["Date", "Type", "Amount", "Category", "Payment Method", "Notes", "Source"])}\n`);
+    const cursor = Transaction.find(filter).sort({ date: 1, createdAt: 1 }).lean().cursor();
+    for await (const t of cursor) {
+      res.write(
+        `${csvRow([
+          new Date(t.date).toISOString().slice(0, 10),
+          t.type,
+          t.amount,
+          t.category,
+          t.paymentMethod,
+          t.notes || "",
+          t.source || "",
+        ])}\n`
+      );
     }
-    const transaction = await Transaction.create({
-      owner: req.userId,
-      type,
-      amount,
-      category,
-      date,
-      paymentMethod: paymentMethod || "cash",
-      notes,
-      source,
+    res.end();
+  })
+);
+
+router.get(
+  "/",
+  asyncHandler(async (req, res) => {
+    const query = parse(schemas.transactionQuery, req.query);
+    const filter = buildFilter(req.userId, query);
+    const skip = (query.page - 1) * query.limit;
+
+    const [transactions, total, totalsAgg] = await Promise.all([
+      Transaction.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(query.limit),
+      Transaction.countDocuments(filter),
+      Transaction.aggregate([
+        { $match: filter },
+        { $group: { _id: "$type", total: { $sum: "$amount" }, count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const totals = { income: 0, expense: 0, count: total };
+    for (const row of totalsAgg) totals[row._id] = row.total;
+
+    res.json({
+      transactions,
+      totals,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / query.limit)),
+      },
     });
-    res.status(201).json({ transaction });
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
-router.put("/:id", async (req, res, next) => {
-  try {
+router.post(
+  "/",
+  asyncHandler(async (req, res) => {
+    const data = parse(schemas.transaction, req.body);
+    const transaction = await Transaction.create({ ...data, owner: req.userId });
+    res.status(201).json({ transaction });
+  })
+);
+
+router.put(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    requireObjectId(req.params.id, "transaction id");
+    const data = parse(schemas.transaction, req.body);
     const transaction = await Transaction.findOneAndUpdate(
       { _id: req.params.id, owner: req.userId },
-      req.body,
-      { new: true }
+      { $set: data },
+      { new: true, runValidators: true }
     );
-    if (!transaction) return res.status(404).json({ message: "Transaction not found" });
+    if (!transaction) throw new ApiError(404, "Transaction not found");
     res.json({ transaction });
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
-router.delete("/:id", async (req, res, next) => {
-  try {
+router.delete(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    requireObjectId(req.params.id, "transaction id");
     const transaction = await Transaction.findOneAndDelete({ _id: req.params.id, owner: req.userId });
-    if (!transaction) return res.status(404).json({ message: "Transaction not found" });
+    if (!transaction) throw new ApiError(404, "Transaction not found");
     res.json({ message: "Deleted" });
-  } catch (err) {
-    next(err);
-  }
-});
+  })
+);
 
 module.exports = router;

@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /$
+Disallow: /auth
+Disallow: /dashboard
+Disallow: /transactions
+Disallow: /salary
+Disallow: /budget
+Disallow: /goals
+Disallow: /reports
+Disallow: /settings
+Disallow: /api/
