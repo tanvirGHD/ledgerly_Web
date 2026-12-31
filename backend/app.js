@@ -100,20 +100,32 @@ function createApp(config = loadConfig()) {
   app.get("/api/health", (req, res) => {
     res.json({ ok: true, service: "ledgerly-api", time: new Date().toISOString() });
   });
-  app.get("/api/health/ready", (req, res) => {
+  app.get("/api/health/ready", async (req, res) => {
+    if (!config.isTest && mongoose.connection.readyState !== 1) {
+      try {
+        const { connectDb } = require("./lib/db");
+        await connectDb(config);
+      } catch { /* reported as unavailable below */ }
+    }
     const ready = mongoose.connection.readyState === 1;
     res.status(ready ? 200 : 503).json({ ok: ready, database: ready ? "connected" : "unavailable" });
   });
   app.get("/", (req, res) => res.json({ service: "ledgerly-api", health: "/api/health" }));
 
-  // Graceful degradation: if the database is unreachable in production,
-  // fail fast with a clear 503 instead of hanging until query timeouts.
-  // The frontend still loads and shows a friendly retry state.
-  app.use("/api", (req, res, next) => {
-    if (config.isProduction && mongoose.connection.readyState !== 1) {
+  // Serverless instances start cold with no database connection, so connect
+  // lazily (cached promise, small pool) before API routes run. If the
+  // database is unreachable, fail with a clear 503 instead of hanging until
+  // query timeouts; the frontend still loads and shows a friendly retry.
+  app.use("/api", async (req, res, next) => {
+    if (config.isTest || mongoose.connection.readyState === 1) return next();
+    try {
+      const { connectDb } = require("./lib/db");
+      await connectDb(config);
+      return next();
+    } catch (err) {
+      console.error(`Database connection failed: ${err.message}`);
       return res.status(503).json({ message: "Service temporarily unavailable. Please try again shortly." });
     }
-    return next();
   });
 
   app.use("/api/auth", authLimiter, authRoutes);

@@ -6,10 +6,16 @@ const { loadConfig } = require("./config/env");
 const { createApp } = require("./app");
 const { connectDb, disconnectDb } = require("./lib/db");
 
+// One app instance serves both runtimes:
+// - `node server.js` (local / traditional hosting) listens on a port.
+// - Serverless hosts (Vercel's Express preset) import this file and invoke
+//   the exported app as the request handler, so the app itself must be the
+//   export — exporting only a start() function breaks invocation.
+const config = loadConfig();
+const app = createApp(config);
+
 async function start() {
-  const config = loadConfig();
   await connectDb(config);
-  const app = createApp(config);
   const server = app.listen(config.port, () => {
     console.log(`Ledgerly API running on port ${config.port} (${config.nodeEnv})`);
   });
@@ -41,4 +47,7 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start };
+module.exports = app;
+module.exports.app = app;
+module.exports.start = start;
+module.exports.default = app;
