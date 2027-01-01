@@ -6,6 +6,9 @@ import { useAuth } from "../context/AuthContext";
 import api, { apiErrorMessage } from "../lib/api";
 import Logo from "../components/Logo";
 import ThemeToggle from "../components/ThemeToggle";
+import LanguageSwitcher from "../components/LanguageSwitcher";
+import { useLanguage } from "../context/LanguageContext";
+import { useGsapEntrance } from "../lib/motion";
 
 const OAUTH_MESSAGES = {
   unavailable: "Google sign-in is not configured yet. Use email and password for now.",
@@ -31,6 +34,9 @@ export default function Auth() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const { user, loading, signIn, signUp, signInWithGoogle } = useAuth();
+  const { t, lang } = useLanguage();
+  const rootRef = useRef(null);
+  useGsapEntrance(rootRef, "[data-animate]", [lang, mode]);
   const navigate = useNavigate();
   const handledParams = useRef(false);
 
@@ -98,16 +104,16 @@ export default function Auth() {
   }
 
   const headings = {
-    signin: ["Welcome back", "Sign in to keep your ledger moving."],
-    signup: ["Create your account", "Start making sense of your money today."],
-    forgot: ["Reset your password", "Enter your email and we'll send reset instructions if an account exists."],
-    reset: ["Choose a new password", "Set a secure new password below. This link works once."],
+    signin: [t("auth.welcomeBack"), t("auth.signInSub")],
+    signup: [t("auth.createAccount"), t("auth.signUpSub")],
+    forgot: [t("auth.forgotTitle"), t("auth.forgotSub")],
+    reset: [t("auth.resetTitle"), t("auth.forgotSub")],
   };
 
   const isAuthMode = mode === "signin" || mode === "signup";
 
   return (
-    <div className="min-h-screen bg-ink-950 text-paper-200 lg:grid lg:grid-cols-[1.05fr_1fr]">
+    <div ref={rootRef} className="min-h-screen bg-ink-950 text-paper-200 lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel — desktop */}
       <aside className="relative hidden overflow-hidden lg:block" aria-hidden="true">
         <img src="/ledger-art.svg" alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -116,19 +122,18 @@ export default function Auth() {
           <Logo light />
           <div className="max-w-lg">
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-emerald-200/90">
-              Personal finance, beautifully clear
+              {t("auth.panelKicker")}
             </p>
             <p className="mt-5 font-display text-[44px] font-semibold leading-[1.04] tracking-[-0.03em] text-white xl:text-[52px]">
-              A better relationship
+              {t("auth.panelTitleA")}
               <br />
-              with <span className="font-serif-accent text-emerald-200">money.</span>
+              {t("auth.panelTitleB")} <span className="font-serif-accent text-emerald-200">{t("auth.panelAccent")}</span>
             </p>
             <p className="mt-5 max-w-md text-[15px] leading-7 text-white/70">
-              Salary, spending, budgets and savings goals — one calm ledger that always shows
-              where you stand.
+              {t("auth.panelBody")}
             </p>
             <ul className="mt-8 flex flex-wrap gap-2.5">
-              {["Salary tracking", "Monthly budgets", "Savings goals", "Clear reports"].map((item) => (
+              {[t("auth.pill1"), t("auth.pill2"), t("auth.pill3"), t("auth.pill4")].map((item) => (
                 <li
                   key={item}
                   className="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-[13px] font-medium text-white backdrop-blur-md"
@@ -139,7 +144,7 @@ export default function Auth() {
             </ul>
           </div>
           <p className="text-[13px] text-white/55">
-            Private by design — your data stays scoped to your account.
+            {t("auth.privateNote")}
           </p>
         </div>
       </aside>
@@ -155,12 +160,12 @@ export default function Auth() {
             <ThemeToggle className="!text-white hover:!bg-white/15" />
           </div>
           <p className="absolute inset-x-5 bottom-9 font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-white">
-            A better relationship with <span className="font-serif-accent text-emerald-200">money.</span>
+            {t("auth.panelTitleA")} {t("auth.panelTitleB")} <span className="font-serif-accent text-emerald-200">{t("auth.panelAccent")}</span>
           </p>
         </div>
 
         <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-5 pb-10 pt-2 sm:px-6 lg:py-12">
-          <div className="rise-in -mt-7 rounded-3xl border border-ink-700 bg-ink-900 p-6 shadow-[0_24px_60px_-24px_rgba(11,30,21,0.28)] sm:p-8 lg:mt-0">
+          <div data-animate className="-mt-7 rounded-3xl border border-ink-700 bg-ink-900 p-6 shadow-[0_24px_60px_-24px_rgba(11,30,21,0.28)] sm:p-8 lg:mt-0">
             {isAuthMode ? (
               <div
                 className="mb-8 grid grid-cols-2 gap-1 rounded-xl bg-ink-800 p-1"
@@ -180,7 +185,7 @@ export default function Auth() {
                         : "text-paper-400 hover:text-paper-100"
                     }`}
                   >
-                    {m === "signin" ? "Sign in" : "Create account"}
+                    {m === "signin" ? t("common.signIn") : t("auth.createBtn")}
                   </button>
                 ))}
               </div>
@@ -190,7 +195,7 @@ export default function Auth() {
                 onClick={() => setMode("signin")}
                 className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-paper-400 transition hover:text-gold-500"
               >
-                <ArrowLeft size={16} aria-hidden="true" /> Back to sign in
+                <ArrowLeft size={16} aria-hidden="true" /> {t("auth.backToSignIn")}
               </button>
             )}
 
@@ -218,14 +223,14 @@ export default function Auth() {
                   className="btn-secondary !h-12 w-full !text-[15px]"
                 >
                   <GoogleMark />
-                  Continue with Google
+                  {t("auth.google")}
                 </button>
                 <div
                   className="my-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.18em] text-paper-600"
                   aria-hidden="true"
                 >
                   <span className="h-px flex-1 bg-ink-700" />
-                  Or with email
+                  {t("auth.orEmail")}
                   <span className="h-px flex-1 bg-ink-700" />
                 </div>
               </>
@@ -234,7 +239,7 @@ export default function Auth() {
             <form onSubmit={handleSubmit} className="space-y-5" noValidate={false}>
               {mode === "signup" && (
                 <div>
-                  <label htmlFor="auth-name" className="field-label">Full name</label>
+                  <label htmlFor="auth-name" className="field-label">{t("auth.fullName")}</label>
                   <input
                     id="auth-name"
                     required
@@ -242,14 +247,14 @@ export default function Auth() {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     className="input"
-                    placeholder="Your name"
+                    placeholder={t("auth.yourName")}
                   />
                 </div>
               )}
 
               {mode !== "reset" && (
                 <div>
-                  <label htmlFor="auth-email" className="field-label">Email address</label>
+                  <label htmlFor="auth-email" className="field-label">{t("auth.email")}</label>
                   <input
                     id="auth-email"
                     type="email"
@@ -273,7 +278,7 @@ export default function Auth() {
                 <div>
                   <div className="mb-2 flex items-baseline justify-between">
                     <label htmlFor="auth-password" className="text-[13px] font-medium text-paper-200">
-                      {mode === "reset" ? "New password" : "Password"}
+                      {mode === "reset" ? t("auth.newPassword") : t("auth.password")}
                     </label>
                     {mode === "signin" && (
                       <button
@@ -281,7 +286,7 @@ export default function Auth() {
                         onClick={() => setMode("forgot")}
                         className="text-[13px] font-medium text-gold-500 transition hover:text-gold-400"
                       >
-                        Forgot password?
+                        {t("auth.forgot")}
                       </button>
                     )}
                   </div>
@@ -295,13 +300,13 @@ export default function Auth() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="input !pr-12"
-                      placeholder={mode === "signin" ? "Your password" : "At least 8 characters"}
+                      placeholder={mode === "signin" ? t("auth.password") : t("auth.passwordHint")}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((value) => !value)}
                       className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-paper-600 transition hover:bg-ink-800 hover:text-paper-100"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
@@ -311,7 +316,7 @@ export default function Auth() {
 
               {(mode === "signup" || mode === "reset") && (
                 <div>
-                  <label htmlFor="auth-confirm" className="field-label">Confirm password</label>
+                  <label htmlFor="auth-confirm" className="field-label">{t("auth.confirmPassword")}</label>
                   <input
                     id="auth-confirm"
                     type="password"
@@ -321,7 +326,7 @@ export default function Auth() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     className="input"
-                    placeholder="Repeat your password"
+                    placeholder={t("auth.repeatPassword")}
                   />
                 </div>
               )}
@@ -331,14 +336,14 @@ export default function Auth() {
                 className="btn-primary !h-12 w-full !text-[15px]"
               >
                 {busy
-                  ? "Please wait…"
+                  ? t("common.loading")
                   : mode === "signin"
-                    ? "Sign in"
+                    ? t("auth.signInBtn")
                     : mode === "signup"
-                      ? "Create account"
+                      ? t("auth.createBtn")
                       : mode === "forgot"
-                        ? "Send reset link"
-                        : "Reset password"}
+                        ? t("auth.sendReset")
+                        : t("auth.resetBtn")}
               </button>
             </form>
 
@@ -346,16 +351,16 @@ export default function Auth() {
               <p className="mt-7 text-center text-sm text-paper-400">
                 {mode === "signin" ? (
                   <>
-                    New to Ledgerly?{" "}
+                    {t("auth.noAccount")}{" "}
                     <button type="button" onClick={() => setMode("signup")} className="font-semibold text-gold-500 transition hover:text-gold-400">
-                      Create an account
+                      {t("auth.createBtn")}
                     </button>
                   </>
                 ) : (
                   <>
-                    Already have an account?{" "}
+                    {t("auth.haveAccount")}{" "}
                     <button type="button" onClick={() => setMode("signin")} className="font-semibold text-gold-500 transition hover:text-gold-400">
-                      Sign in
+                      {t("common.signIn")}
                     </button>
                   </>
                 )}
@@ -365,13 +370,16 @@ export default function Auth() {
 
           <div className="mt-6 flex items-center justify-between px-1 text-[13px] text-paper-600">
             <Link to="/" className="inline-flex items-center gap-1.5 font-medium transition hover:text-gold-500">
-              <ArrowLeft size={14} aria-hidden="true" /> Back to home
+              <ArrowLeft size={14} aria-hidden="true" /> {t("common.backHome")}
             </Link>
             <span className="hidden items-center gap-1.5 sm:inline-flex">
-              <LockKeyhole size={13} aria-hidden="true" /> Secure, account-scoped data
+              <LockKeyhole size={13} aria-hidden="true" /> {t("auth.secureNote")}
             </span>
-            <span className="hidden lg:block">
-              <ThemeToggle />
+            <span className="flex items-center gap-2">
+              <LanguageSwitcher />
+              <span className="hidden lg:block">
+                <ThemeToggle />
+              </span>
             </span>
           </div>
         </div>

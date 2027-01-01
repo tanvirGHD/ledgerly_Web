@@ -1,12 +1,17 @@
 "use strict";
 
-function toPublicUser(user) {
+const { isAdminUser } = require("./adminAccess");
+
+function toPublicUser(user, config) {
   return {
     id: user._id,
     displayName: user.displayName,
     email: user.email,
     currency: user.currency,
-    role: user.role,
+    role: user.role || "user",
+    // Lets the frontend show/hide the admin link. The API still enforces
+    // admin access server-side on every /api/admin route.
+    isAdmin: isAdminUser(user, config),
     avatarUrl: user.avatarUrl || null,
     hasPassword: Boolean(user.passwordHash),
     hasGoogle: Boolean(user.googleId),

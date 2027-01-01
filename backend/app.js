@@ -17,6 +17,7 @@ const budgetRoutes = require("./routes/budget");
 const categoryRoutes = require("./routes/categories");
 const reportRoutes = require("./routes/reports");
 const goalRoutes = require("./routes/goals");
+const adminRoutes = require("./routes/admin");
 
 function createApp(config = loadConfig()) {
   const app = express();
@@ -136,6 +137,15 @@ function createApp(config = loadConfig()) {
   app.use("/api/categories", categoryRoutes);
   app.use("/api/reports", reportRoutes);
   app.use("/api/goals", goalRoutes);
+  const adminLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    skip: () => skipRateLimit,
+    message: { message: "Too many requests. Please try again later." },
+  });
+  app.use("/api/admin", adminLimiter, adminRoutes);
 
   app.use("/api", (req, res) => res.status(404).json({ message: "Not found" }));
 

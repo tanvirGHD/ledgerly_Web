@@ -43,6 +43,7 @@ html {
   --surface-shadow: 0 1px 2px rgba(11, 30, 21, 0.04), 0 12px 32px -12px rgba(11, 30, 21, 0.10);
   --surface-shadow-hover: 0 2px 4px rgba(11, 30, 21, 0.05), 0 20px 44px -16px rgba(11, 30, 21, 0.16);
   --hairline: rgba(11, 30, 21, 0.08);
+  --on-primary: #ffffff;
 }
 
 html[data-theme="dark"] {
@@ -82,6 +83,7 @@ html[data-theme="dark"] {
   --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px -16px rgba(0, 0, 0, 0.45);
   --surface-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.35), 0 24px 56px -20px rgba(0, 0, 0, 0.55);
   --hairline: rgba(234, 246, 238, 0.08);
+  --on-primary: #07130d;
 }
 
 html, body {
@@ -347,4 +349,13 @@ img, svg, canvas {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---- v3: fixed app shell, GSAP helpers, dark polish ---- */
+.app-scroll { scrollbar-gutter: stable; overscroll-behavior: contain; }
+html[data-theme="dark"] .surface-elevated { border-color: rgb(var(--ink-700) / 0.85); }
+html[data-theme="dark"] .input { background-color: rgb(var(--ink-800) / 0.55); }
+.gsap-reveal { will-change: transform, opacity; }
+@media (prefers-reduced-motion: no-preference) {
+  .gsap-hero > * { opacity: 0; }
 }

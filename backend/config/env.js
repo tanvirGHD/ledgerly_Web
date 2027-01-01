@@ -101,6 +101,11 @@ function loadConfig(env = process.env) {
   }
   smtp.enabled = smtpValuesPresent === 4;
 
+  // Admin allowlist: comma-separated emails, normalised once here so every
+  // check is a plain lowercase comparison. Empty = no allowlist admins
+  // (a user can still be admin via role === "admin" in the database).
+  const adminEmails = [...new Set(splitList(env.ADMIN_EMAILS).map((e) => e.toLowerCase()))];
+
   const port = Number(env.PORT || 5000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) errors.push("PORT must be a valid TCP port");
 
@@ -129,6 +134,7 @@ function loadConfig(env = process.env) {
     port,
     mongoUri,
     jwtSecret,
+    adminEmails,
     clientUrls,
     clientUrl: primaryClientUrl,
     apiUrl,

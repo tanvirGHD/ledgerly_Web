@@ -16,6 +16,9 @@ const userSchema = new mongoose.Schema(
     resetPasswordExpires: { type: Date, default: null },
     currency: { type: String, default: "BDT", maxlength: 3 },
     role: { type: String, enum: ["admin", "user"], default: "user" },
+    // Set on sign-in (email + Google); null for accounts that have not
+    // signed in since this field was added. Used for admin activity stats.
+    lastLoginAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

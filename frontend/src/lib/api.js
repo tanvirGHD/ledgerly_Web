@@ -13,6 +13,50 @@ export const GOOGLE_AUTH_URL = `${API_BASE_URL}/auth/google`;
 
 const api = axios.create({ baseURL: API_BASE_URL, withCredentials: true });
 
+// Fast perceived loading: short-lived in-memory GET cache + in-flight
+// dedupe so revisiting a page or parallel components don't refetch.
+// Any mutation clears the cache so data is never stale after a write.
+const GET_CACHE_TTL_MS = 20_000;
+const getCache = new Map();
+const inFlight = new Map();
+const rawGet = api.get.bind(api);
+
+function cacheKey(url, config) {
+  return `${url}?${JSON.stringify(config?.params || {})}`;
+}
+
+api.get = (url, config) => {
+  const cacheable = !config?.responseType && !url.includes("/auth/me");
+  if (!cacheable) return rawGet(url, config);
+  const key = cacheKey(url, config);
+  const hit = getCache.get(key);
+  if (hit && Date.now() - hit.at < GET_CACHE_TTL_MS) {
+    return Promise.resolve(hit.response);
+  }
+  if (inFlight.has(key)) return inFlight.get(key);
+  const request = rawGet(url, config)
+    .then((response) => {
+      getCache.set(key, { at: Date.now(), response });
+      return response;
+    })
+    .finally(() => inFlight.delete(key));
+  inFlight.set(key, request);
+  return request;
+};
+
+for (const method of ["post", "put", "patch", "delete"]) {
+  const raw = api[method].bind(api);
+  api[method] = (...args) => {
+    getCache.clear();
+    return raw(...args);
+  };
+}
+
+export function clearApiCache() {
+  getCache.clear();
+  inFlight.clear();
+}
+
 api.interceptors.response.use(
   (res) => res,
   (err) => {

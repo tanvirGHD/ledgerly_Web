@@ -12,10 +12,18 @@ const SYMBOLS = {
   AED: "د.إ",
 };
 
+export function currentLocale() {
+  try {
+    return localStorage.getItem("ledgerly_lang") === "bn" ? "bn-BD" : "en-US";
+  } catch {
+    return "en-US";
+  }
+}
+
 export function formatMoney(amount, currency = "BDT") {
   const value = Number(amount || 0);
   const symbol = SYMBOLS[currency] || `${currency} `;
-  const formatted = Math.abs(value).toLocaleString("en-US", {
+  const formatted = Math.abs(value).toLocaleString(currentLocale(), {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
@@ -28,7 +36,7 @@ export function monthKey(date = new Date()) {
 
 export function formatDate(date) {
   if (!date) return "—";
-  return new Date(date).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" });
+  return new Date(date).toLocaleDateString(currentLocale(), { day: "2-digit", month: "short", year: "numeric" });
 }
 
 export const CURRENCIES = Object.keys(SYMBOLS);

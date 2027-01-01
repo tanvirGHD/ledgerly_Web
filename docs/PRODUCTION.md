@@ -76,6 +76,7 @@ variables for Production:
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | from Google Cloud (section 4) |
 | `GOOGLE_REDIRECT_URI` | optional; defaults to `API_URL + /api/auth/google/callback` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | optional; required for password-reset emails |
+| `ADMIN_EMAILS` | optional; comma-separated admin allowlist (section 9) |
 
 Redeploy the Vercel project after changing env vars.
 
@@ -189,3 +190,33 @@ Known limits and upgrade path:
   `API_URL`, Google origins/redirect URIs and this guide when you do).
 - Local smoke check (no production traffic):
   `node backend/scripts/smoke.js http://localhost:5000 200 20`.
+
+## 9. Admin dashboard
+
+The owner can view platform stats (users, transactions, system status) at
+`/admin` on the frontend, backed by `GET /api/admin/*` on the API.
+
+Setup:
+
+1. In Vercel (backend project) → Settings → Environment Variables, add
+   `ADMIN_EMAILS` with the owner's sign-in email. Multiple admins are
+   comma-separated, e.g. `you@example.com,partner@example.com`
+   (case-insensitive, spaces are fine).
+2. Redeploy the Vercel project so the API picks up the new variable.
+3. Sign in to Ledgerly with that email, then visit `/admin`. The admin
+   link appears automatically because `/api/auth/me` returns
+   `isAdmin: true` for allowlisted users.
+
+Security notes:
+
+- Access is enforced **server-side on every admin route**: unauthenticated
+  requests get `401`, signed-in non-admins get `403`. Hiding the frontend
+  link is only cosmetic; the API check is the real gate. A database user
+  with `role: "admin"` is also accepted as an alternative to the allowlist.
+- Admins can see every user's name/email and recent transactions, so only
+  add people you fully trust. Password hashes, tokens and Google IDs are
+  never returned by the admin API.
+- To revoke access, remove the email from `ADMIN_EMAILS` in Vercel and
+  redeploy (or set the user's role back to `user` in the database).
+- `ADMIN_EMAILS` is not a secret like a password, but treat the list as
+  private operational information and never commit real addresses to code.

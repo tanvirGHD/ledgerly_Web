@@ -1,5 +1,35 @@
 import { Link } from "react-router-dom";
 
+/**
+ * Ledgerly logo: an open ledger "L" whose baseline turns into a rising
+ * growth line ending in a gold coin dot. Pure SVG so it stays crisp at
+ * every size and matches /favicon.svg exactly.
+ */
+export function LogoMark({ size = 36 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0 drop-shadow-[0_8px_20px_rgba(6,95,66,0.45)]"
+    >
+      <defs>
+        <linearGradient id="ledgerly-mark" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#0a7a54" />
+          <stop offset="0.55" stopColor="#065f42" />
+          <stop offset="1" stopColor="#032e20" />
+        </linearGradient>
+      </defs>
+      <rect width="63" height="63" x="0.5" y="0.5" rx="15" fill="url(#ledgerly-mark)" stroke="rgba(255,255,255,0.16)" />
+      <path d="M18 13v38h15" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M30 42l7-8 4.5 4.5L50 29" stroke="#f5d78e" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="50" cy="29" r="3.4" fill="#f5d78e" />
+    </svg>
+  );
+}
+
 export default function Logo({ to = "/", compact = false, light = false }) {
   return (
     <Link
@@ -9,18 +39,12 @@ export default function Logo({ to = "/", compact = false, light = false }) {
       }`}
       aria-label="Ledgerly home"
     >
-      <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] shadow-[0_8px_20px_-8px_rgba(6,95,66,0.7)]"
-        style={{ background: "linear-gradient(140deg, #0a7a54 0%, #065f42 55%, #043d2b 100%)" }}
-        aria-hidden="true"
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M5 4.5v15" stroke="#a7f3d0" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M5 19.5h6" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M11.5 15.5 15 11l2.2 2.2L20.5 9" stroke="#f5d78e" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-      {!compact && <span>Ledgerly</span>}
+      <LogoMark />
+      {!compact && (
+        <span>
+          Ledgerly<span className="text-gold-500">.</span>
+        </span>
+      )}
     </Link>
   );
 }

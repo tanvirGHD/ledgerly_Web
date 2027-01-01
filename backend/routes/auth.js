@@ -28,6 +28,14 @@ const DUMMY_HASH = bcrypt.hashSync("ledgerly-timing-equalisation", BCRYPT_COST);
 
 const configOf = (req) => req.app.locals.config;
 
+// Best-effort activity stamp for admin stats; never block or fail sign-in.
+async function recordLogin(user) {
+  user.lastLoginAt = new Date();
+  try {
+    await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: user.lastLoginAt } });
+  } catch { /* activity tracking must not break authentication */ }
+}
+
 /* ---------------- Google OAuth (authorization code + state + PKCE) ---------------- */
 
 router.get("/google", (req, res) => {
@@ -122,6 +130,7 @@ router.get(
       await user.save();
     }
 
+    await recordLogin(user);
     setSessionCookie(res, user, config);
     return res.redirect(`${config.clientUrl}/dashboard`);
   })
@@ -142,10 +151,11 @@ router.post(
       email,
       passwordHash: await bcrypt.hash(password, BCRYPT_COST),
       currency,
+      lastLoginAt: new Date(),
     });
     await ensureDefaultCategories();
     setSessionCookie(res, user, config);
-    res.status(201).json({ user: toPublicUser(user) });
+    res.status(201).json({ user: toPublicUser(user, config) });
   })
 );
 
@@ -159,8 +169,9 @@ router.post(
     if (!user || !user.passwordHash || !ok) {
       throw new ApiError(401, "Invalid email or password");
     }
+    await recordLogin(user);
     setSessionCookie(res, user, config);
-    res.json({ user: toPublicUser(user) });
+    res.json({ user: toPublicUser(user, config) });
   })
 );
 
@@ -221,7 +232,7 @@ router.post(
 /* ---------------- Current user ---------------- */
 
 router.get("/me", requireAuth, (req, res) => {
-  res.json({ user: toPublicUser(req.user) });
+  res.json({ user: toPublicUser(req.user, configOf(req)) });
 });
 
 router.patch(
@@ -231,7 +242,7 @@ router.patch(
     const updates = parse(schemas.updateProfile, req.body);
     Object.assign(req.user, updates);
     await req.user.save();
-    res.json({ user: toPublicUser(req.user) });
+    res.json({ user: toPublicUser(req.user, configOf(req)) });
   })
 );
 
@@ -256,7 +267,7 @@ router.post(
     await user.save();
     // Keep this device signed in; every other session is now invalid.
     setSessionCookie(res, user, config);
-    res.json({ message: "Password updated", user: toPublicUser(user) });
+    res.json({ message: "Password updated", user: toPublicUser(user, config) });
   })
 );
 

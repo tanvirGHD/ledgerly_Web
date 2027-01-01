@@ -32,7 +32,7 @@ router.get(
     res.setHeader("Content-Disposition", 'attachment; filename="ledgerly-export.json"');
     res.json({
       exportedAt: new Date().toISOString(),
-      user: toPublicUser(req.user),
+      user: toPublicUser(req.user, req.app.locals.config),
       transactions,
       salaries,
       budgets,
