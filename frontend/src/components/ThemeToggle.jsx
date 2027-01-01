@@ -7,7 +7,7 @@ export default function ThemeToggle({ className = "" }) {
   function toggle() {
     const next = light ? "dark" : "light";
     setLight(next === "light");
-    localStorage.setItem("ledgerly_theme", next);
+    localStorage.setItem("ledgerly_theme_v2", next);
     document.documentElement.dataset.theme = next;
   }
 

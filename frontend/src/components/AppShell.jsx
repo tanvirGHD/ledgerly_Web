@@ -56,10 +56,10 @@ export default function AppShell() {
           to={to}
           title={collapsed && !mobile ? label : undefined}
           className={({ isActive }) =>
-            `flex items-center gap-3 rounded-xl border-l-4 px-3 py-2.5 text-sm transition-colors ${
+            `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-all ${
               isActive
-                ? "border-gold-500 bg-gold-500/12 font-medium text-gold-400"
-                : "border-transparent text-paper-400 hover:bg-ink-800/70 hover:text-paper-100"
+                ? "bg-gold-500/[0.09] font-semibold text-gold-600 shadow-[inset_0_0_0_1px_rgb(var(--gold-500)/0.16)]"
+                : "font-medium text-paper-400 hover:bg-ink-800 hover:text-paper-100"
             }`
           }
         >
@@ -80,15 +80,15 @@ export default function AppShell() {
       </a>
 
       <aside
-        className={`${collapsed ? "w-[72px]" : "w-60"} hidden shrink-0 flex-col border-r border-ink-700/60 bg-ink-950/80 transition-all duration-200 md:flex`}
+        className={`${collapsed ? "w-[76px]" : "w-64"} sticky top-0 hidden h-screen shrink-0 flex-col border-r border-ink-700 bg-ink-900 transition-all duration-200 md:flex`}
       >
-        <div className="flex h-16 items-center border-b border-ink-700/60 px-4">
+        <div className="flex h-[68px] items-center border-b border-ink-700 px-5">
           <Logo to="/dashboard" compact={collapsed} />
         </div>
         {navigation()}
         <button
           onClick={() => setCollapsed((value) => !value)}
-          className="m-2 flex items-center justify-center gap-2 rounded-xl border border-ink-700/60 bg-ink-900/60 py-2 text-xs text-paper-400 transition hover:bg-ink-800 hover:text-paper-100"
+          className="m-3 flex items-center justify-center gap-2 rounded-xl border border-ink-700 bg-ink-800/50 py-2.5 text-xs font-medium text-paper-400 transition hover:bg-ink-800 hover:text-paper-100"
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-expanded={!collapsed}
         >
@@ -97,7 +97,7 @@ export default function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-ink-700/60 bg-ink-950/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-30 flex h-[68px] items-center gap-2 border-b border-ink-700 bg-ink-950/85 px-4 backdrop-blur-xl sm:px-6">
           <button
             onClick={() => setDrawerOpen(true)}
             className="rounded-xl p-2 text-paper-400 transition hover:bg-ink-800 hover:text-paper-100 md:hidden"
@@ -110,7 +110,7 @@ export default function AppShell() {
           <div className="md:hidden">
             <Logo to="/dashboard" compact />
           </div>
-          <div className="hidden font-display text-lg text-paper-100 md:block">
+          <div className="hidden font-display text-[17px] font-semibold tracking-[-0.01em] text-paper-100 md:block">
             {NAV.find((item) => location.pathname.startsWith(item.to))?.label || "Ledgerly"}
           </div>
 
@@ -128,7 +128,7 @@ export default function AppShell() {
                 name="search"
                 aria-label="Search transactions"
                 placeholder="Search transactions"
-                className="h-9 w-56 rounded-xl border border-ink-700/70 bg-ink-900 pl-9 pr-3 text-xs text-paper-200 outline-none transition-colors focus:border-gold-500"
+                className="h-10 w-60 rounded-xl border border-ink-700 bg-ink-900 pl-9 pr-3 text-[13px] text-paper-200 shadow-[0_1px_2px_rgba(11,30,21,0.04)] outline-none transition-colors placeholder:text-paper-600 focus:border-gold-500"
               />
             </form>
 
@@ -152,7 +152,7 @@ export default function AppShell() {
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 top-12 z-50 w-56 rounded-2xl border border-ink-700/70 bg-ink-900 p-1.5 shadow-2xl" role="menu">
+                <div className="absolute right-0 top-12 z-50 w-60 rounded-2xl border border-ink-700 bg-ink-900 p-1.5 shadow-[0_24px_60px_-20px_rgba(11,30,21,0.35)]" role="menu">
                   <div className="border-b border-ink-700/60 px-3 py-2">
                     <p className="truncate text-sm font-medium text-paper-100">{user?.displayName}</p>
                     <p className="truncate text-xs text-paper-400">{user?.email}</p>
@@ -169,7 +169,7 @@ export default function AppShell() {
           </div>
         </header>
 
-        <main id="main-content" className="min-w-0 flex-1 px-4 py-5 pb-24 sm:px-6 md:pb-8 lg:px-8">
+        <main id="main-content" className="min-w-0 flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-8 md:pb-10 lg:px-10">
           <div className="page-enter">
             <Outlet />
           </div>
@@ -177,7 +177,7 @@ export default function AppShell() {
       </div>
 
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t border-ink-700/60 bg-ink-900/95 px-1 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t border-ink-700 bg-ink-900/92 px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-12px_32px_-16px_rgba(11,30,21,0.25)] backdrop-blur-xl md:hidden"
         aria-label="Mobile navigation"
       >
         {NAV.map(({ to, short, icon: Icon }) => (
@@ -185,7 +185,7 @@ export default function AppShell() {
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex min-w-0 flex-col items-center gap-1 px-0.5 py-1 text-[10px] ${isActive ? "text-gold-500" : "text-paper-400"}`
+              `flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-[10px] font-medium ${isActive ? "bg-gold-500/[0.09] font-semibold text-gold-600" : "text-paper-400"}`
             }
           >
             <Icon size={18} aria-hidden="true" />
@@ -197,8 +197,8 @@ export default function AppShell() {
       {drawerOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <button className="absolute inset-0 bg-black/60" onClick={() => setDrawerOpen(false)} aria-label="Close navigation" />
-          <aside id="mobile-navigation" className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-ink-700/60 bg-ink-900 shadow-2xl">
-            <div className="flex h-16 items-center justify-between border-b border-ink-700/60 px-4">
+          <aside id="mobile-navigation" className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-ink-700 bg-ink-900 shadow-2xl">
+            <div className="flex h-[68px] items-center justify-between border-b border-ink-700 px-5">
               <Logo to="/dashboard" />
               <button onClick={() => setDrawerOpen(false)} className="rounded-xl p-2 text-paper-400 transition hover:bg-ink-800" aria-label="Close navigation">
                 <X size={20} />

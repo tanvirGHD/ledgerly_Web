@@ -32,10 +32,10 @@ export default function Kpi({ label, value, accent = "text-paper-100", helperTex
   }, [value]);
 
   return (
-    <div className="surface-elevated interactive-surface min-w-0 rounded-lg border border-ink-700/60 bg-ink-900 px-4 py-5 sm:px-5">
-      <p className="mb-2 text-xs text-paper-400">{label}</p>
-      <p className={`break-words font-display text-xl font-semibold font-tabular sm:text-2xl ${accent}`}>{displayValue}</p>
-      {helperText && <p className="mt-2 text-xs leading-relaxed text-paper-400">{helperText}</p>}
+    <div className="surface-elevated interactive-surface min-w-0 rounded-2xl border border-ink-700 bg-ink-900 px-5 py-5">
+      <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-paper-600">{label}</p>
+      <p className={`break-words font-display text-[26px] font-semibold leading-none font-tabular ${accent}`}>{displayValue}</p>
+      {helperText && <p className="mt-2.5 text-[13px] leading-relaxed text-paper-400">{helperText}</p>}
     </div>
   );
 }

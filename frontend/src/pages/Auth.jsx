@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, Link, Navigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import api, { apiErrorMessage } from "../lib/api";
 import Logo from "../components/Logo";
@@ -104,189 +104,278 @@ export default function Auth() {
     reset: ["Choose a new password", "Set a secure new password below. This link works once."],
   };
 
+  const isAuthMode = mode === "signin" || mode === "signup";
+
   return (
-    <div className="min-h-screen px-4 py-6 text-paper-200 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(420px,520px)] lg:gap-10 lg:px-8">
-      <div className="hidden flex-col justify-between py-8 lg:flex">
-        <Logo />
-        <div className="stagger max-w-xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-500">Financial clarity</p>
-          <h1 className="mt-5 font-display text-5xl font-bold leading-[0.98] text-paper-100 xl:text-6xl">
-            A better relationship with money.
-          </h1>
-          <p className="mt-6 max-w-md text-base leading-7 text-paper-400">
-            Track spending, set goals, monitor salary flow, and keep your habits intentional with a
-            cleaner financial system.
+    <div className="min-h-screen bg-ink-950 text-paper-200 lg:grid lg:grid-cols-[1.05fr_1fr]">
+      {/* Brand panel — desktop */}
+      <aside className="relative hidden overflow-hidden lg:block" aria-hidden="true">
+        <img src="/ledger-art.svg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#03130c]/85 via-transparent to-[#03130c]/30" />
+        <div className="relative flex h-full flex-col justify-between p-10 xl:p-14">
+          <Logo light />
+          <div className="max-w-lg">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-emerald-200/90">
+              Personal finance, beautifully clear
+            </p>
+            <p className="mt-5 font-display text-[44px] font-semibold leading-[1.04] tracking-[-0.03em] text-white xl:text-[52px]">
+              A better relationship
+              <br />
+              with <span className="font-serif-accent text-emerald-200">money.</span>
+            </p>
+            <p className="mt-5 max-w-md text-[15px] leading-7 text-white/70">
+              Salary, spending, budgets and savings goals — one calm ledger that always shows
+              where you stand.
+            </p>
+            <ul className="mt-8 flex flex-wrap gap-2.5">
+              {["Salary tracking", "Monthly budgets", "Savings goals", "Clear reports"].map((item) => (
+                <li
+                  key={item}
+                  className="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-[13px] font-medium text-white backdrop-blur-md"
+                >
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="text-[13px] text-white/55">
+            Private by design — your data stays scoped to your account.
           </p>
         </div>
-        <ul className="grid max-w-lg gap-3 text-sm text-paper-400">
-          {[
-            "Track expenses with context, not confusion.",
-            "Build monthly budgets that actually fit your life.",
-            "Review your finances in one place, from any device.",
-          ].map((point) => (
-            <li key={point} className="flex items-start gap-3 rounded-2xl border border-ink-700/70 bg-ink-900/60 p-3.5">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gold-500/15 text-gold-500" aria-hidden="true">✓</span>
-              <span>{point}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      </aside>
 
-      <div className="mx-auto flex w-full max-w-md flex-col justify-center py-8 lg:max-w-none">
-        <div className="mb-7 flex items-center justify-between lg:hidden">
-          <Logo />
-          <div className="flex items-center gap-1">
-            <ThemeToggle />
-            <Link to="/" className="text-sm text-paper-400 transition hover:text-gold-400">Back home</Link>
+      {/* Form column */}
+      <main className="relative flex min-h-screen flex-col">
+        {/* Mobile brand banner */}
+        <div className="relative overflow-hidden lg:hidden">
+          <img src="/ledger-art.svg" alt="" className="h-44 w-full object-cover object-[50%_72%]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#03130c]/80 via-[#03130c]/10 to-transparent" />
+          <div className="absolute inset-x-0 top-0 flex items-center justify-between px-5 pt-5">
+            <Logo light />
+            <ThemeToggle className="!text-white hover:!bg-white/15" />
           </div>
+          <p className="absolute inset-x-5 bottom-9 font-display text-[26px] font-semibold leading-tight tracking-[-0.02em] text-white">
+            A better relationship with <span className="font-serif-accent text-emerald-200">money.</span>
+          </p>
         </div>
 
-        <div className="rise-in rounded-[28px] border border-ink-700/70 bg-ink-900/80 p-5 shadow-[0_30px_70px_rgba(4,13,10,0.28)] backdrop-blur-sm sm:p-7">
-          {mode === "signin" || mode === "signup" ? (
-            <div className="mb-7 flex border-b border-ink-700/60" role="tablist" aria-label="Authentication mode">
-              {["signin", "signup"].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === m}
-                  onClick={() => setMode(m)}
-                  className={`flex-1 pb-3 text-sm font-semibold transition-colors ${
-                    mode === m ? "border-b-2 border-gold-500 text-gold-500" : "text-paper-400 hover:text-paper-100"
-                  }`}
-                >
-                  {m === "signin" ? "Sign in" : "Create account"}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <button type="button" onClick={() => setMode("signin")} className="mb-7 inline-flex items-center gap-2 text-sm font-medium text-paper-400 transition hover:text-gold-400">
-              <ArrowLeft size={16} aria-hidden="true" /> Back to sign in
-            </button>
-          )}
-
-          <div className="mb-6">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gold-500/10 text-gold-500">
-              {mode === "forgot" ? <Mail size={20} aria-hidden="true" /> : <LockKeyhole size={20} aria-hidden="true" />}
-            </div>
-            <h1 className="font-display text-3xl font-semibold text-paper-100">{headings[mode][0]}</h1>
-            <p className="mt-2 text-sm leading-6 text-paper-400">{headings[mode][1]}</p>
-          </div>
-
-          {notice && (
-            <p className="mb-5 rounded-xl border border-gold-500/25 bg-gold-500/10 p-3 text-sm leading-relaxed text-gold-400" role="status">
-              {notice}
-            </p>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === "signup" && (
-              <label className="block text-sm">
-                <span className="field-label">Display name</span>
-                <input required autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="input" placeholder="Your name" />
-              </label>
+        <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-5 pb-10 pt-2 sm:px-6 lg:py-12">
+          <div className="rise-in -mt-7 rounded-3xl border border-ink-700 bg-ink-900 p-6 shadow-[0_24px_60px_-24px_rgba(11,30,21,0.28)] sm:p-8 lg:mt-0">
+            {isAuthMode ? (
+              <div
+                className="mb-8 grid grid-cols-2 gap-1 rounded-xl bg-ink-800 p-1"
+                role="tablist"
+                aria-label="Authentication mode"
+              >
+                {["signin", "signup"].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === m}
+                    onClick={() => setMode(m)}
+                    className={`h-10 rounded-[9px] text-sm font-semibold transition-all ${
+                      mode === m
+                        ? "bg-ink-900 text-paper-100 shadow-[0_1px_3px_rgba(11,30,21,0.14)]"
+                        : "text-paper-400 hover:text-paper-100"
+                    }`}
+                  >
+                    {m === "signin" ? "Sign in" : "Create account"}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setMode("signin")}
+                className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-paper-400 transition hover:text-gold-500"
+              >
+                <ArrowLeft size={16} aria-hidden="true" /> Back to sign in
+              </button>
             )}
 
-            {mode !== "reset" && (
-              <label className="block text-sm">
-                <span className="field-label">Email</span>
-                <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="input" placeholder="you@example.com" />
-              </label>
-            )}
+            <div className="mb-7">
+              <h1 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.025em] text-paper-100">
+                {headings[mode][0]}
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-paper-400">{headings[mode][1]}</p>
+            </div>
 
-            {mode === "reset" && !resetToken && (
-              <p className="rounded-xl border border-brick-500/30 bg-brick-500/10 p-3 text-sm text-brick-400" role="alert">
-                This reset link is missing or has already been used. Request a new one to continue.
+            {notice && (
+              <p
+                className="mb-6 rounded-xl border border-gold-500/25 bg-gold-500/[0.07] px-4 py-3 text-sm leading-relaxed text-gold-600"
+                role="status"
+              >
+                {notice}
               </p>
             )}
 
-            {(mode === "signin" || mode === "signup" || mode === "reset") && (
-              <label className="block text-sm">
-                <span className="field-label">{mode === "reset" ? "New password" : "Password"}</span>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    minLength={mode === "signin" ? undefined : 8}
-                    autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="input pr-11"
-                    placeholder={mode === "signin" ? "Your password" : "At least 8 characters"}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((value) => !value)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-paper-400 transition hover:text-paper-100"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
+            {isAuthMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={signInWithGoogle}
+                  className="btn-secondary !h-12 w-full !text-[15px]"
+                >
+                  <GoogleMark />
+                  Continue with Google
+                </button>
+                <div
+                  className="my-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.18em] text-paper-600"
+                  aria-hidden="true"
+                >
+                  <span className="h-px flex-1 bg-ink-700" />
+                  Or with email
+                  <span className="h-px flex-1 bg-ink-700" />
                 </div>
-              </label>
+              </>
             )}
 
-            {(mode === "signup" || mode === "reset") && (
-              <label className="block text-sm">
-                <span className="field-label">Confirm password</span>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="input"
-                  placeholder="Repeat your password"
-                />
-              </label>
-            )}
+            <form onSubmit={handleSubmit} className="space-y-5" noValidate={false}>
+              {mode === "signup" && (
+                <div>
+                  <label htmlFor="auth-name" className="field-label">Full name</label>
+                  <input
+                    id="auth-name"
+                    required
+                    autoComplete="name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    className="input"
+                    placeholder="Your name"
+                  />
+                </div>
+              )}
 
-            <button
-              disabled={busy || (mode === "reset" && !resetToken)}
-              className="btn-primary w-full !rounded-full !py-3"
-            >
-              {busy
-                ? "Please wait…"
-                : mode === "signin"
-                  ? "Sign in"
-                  : mode === "signup"
-                    ? "Create account"
-                    : mode === "forgot"
-                      ? "Send reset link"
-                      : "Reset password"}
-            </button>
-          </form>
+              {mode !== "reset" && (
+                <div>
+                  <label htmlFor="auth-email" className="field-label">Email address</label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="input"
+                    placeholder="you@example.com"
+                  />
+                </div>
+              )}
 
-          {(mode === "signin" || mode === "signup") && (
-            <>
-              <div className="my-5 flex items-center gap-3 text-[10px] font-medium uppercase tracking-[0.2em] text-paper-600" aria-hidden="true">
-                <span className="h-px flex-1 bg-ink-700" />
-                Or
-                <span className="h-px flex-1 bg-ink-700" />
-              </div>
+              {mode === "reset" && !resetToken && (
+                <p className="rounded-xl border border-brick-500/30 bg-brick-500/[0.07] px-4 py-3 text-sm leading-relaxed text-brick-500" role="alert">
+                  This reset link is missing or has already been used. Request a new one to continue.
+                </p>
+              )}
+
+              {(mode === "signin" || mode === "signup" || mode === "reset") && (
+                <div>
+                  <div className="mb-2 flex items-baseline justify-between">
+                    <label htmlFor="auth-password" className="text-[13px] font-medium text-paper-200">
+                      {mode === "reset" ? "New password" : "Password"}
+                    </label>
+                    {mode === "signin" && (
+                      <button
+                        type="button"
+                        onClick={() => setMode("forgot")}
+                        className="text-[13px] font-medium text-gold-500 transition hover:text-gold-400"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="auth-password"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={mode === "signin" ? undefined : 8}
+                      autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="input !pr-12"
+                      placeholder={mode === "signin" ? "Your password" : "At least 8 characters"}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((value) => !value)}
+                      className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-paper-600 transition hover:bg-ink-800 hover:text-paper-100"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {(mode === "signup" || mode === "reset") && (
+                <div>
+                  <label htmlFor="auth-confirm" className="field-label">Confirm password</label>
+                  <input
+                    id="auth-confirm"
+                    type="password"
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="input"
+                    placeholder="Repeat your password"
+                  />
+                </div>
+              )}
+
               <button
-                type="button"
-                onClick={signInWithGoogle}
-                className="flex w-full items-center justify-center gap-3 rounded-full border border-ink-700 bg-ink-950/60 py-3 text-sm font-semibold text-paper-100 transition hover:border-gold-500/40 hover:bg-ink-800"
+                disabled={busy || (mode === "reset" && !resetToken)}
+                className="btn-primary !h-12 w-full !text-[15px]"
               >
-                <GoogleMark />
-                Continue with Google
+                {busy
+                  ? "Please wait…"
+                  : mode === "signin"
+                    ? "Sign in"
+                    : mode === "signup"
+                      ? "Create account"
+                      : mode === "forgot"
+                        ? "Send reset link"
+                        : "Reset password"}
               </button>
-            </>
-          )}
+            </form>
 
-          {mode === "signin" && (
-            <button type="button" onClick={() => setMode("forgot")} className="mt-5 block w-full text-center text-sm text-paper-400 transition hover:text-gold-400">
-              Forgot password?
-            </button>
-          )}
+            {isAuthMode && (
+              <p className="mt-7 text-center text-sm text-paper-400">
+                {mode === "signin" ? (
+                  <>
+                    New to Ledgerly?{" "}
+                    <button type="button" onClick={() => setMode("signup")} className="font-semibold text-gold-500 transition hover:text-gold-400">
+                      Create an account
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Already have an account?{" "}
+                    <button type="button" onClick={() => setMode("signin")} className="font-semibold text-gold-500 transition hover:text-gold-400">
+                      Sign in
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-6 flex items-center justify-between px-1 text-[13px] text-paper-600">
+            <Link to="/" className="inline-flex items-center gap-1.5 font-medium transition hover:text-gold-500">
+              <ArrowLeft size={14} aria-hidden="true" /> Back to home
+            </Link>
+            <span className="hidden items-center gap-1.5 sm:inline-flex">
+              <LockKeyhole size={13} aria-hidden="true" /> Secure, account-scoped data
+            </span>
+            <span className="hidden lg:block">
+              <ThemeToggle />
+            </span>
+          </div>
         </div>
-
-        <p className="mt-6 text-center text-xs text-paper-600">
-          Your financial data stays scoped to your Ledgerly account.
-        </p>
-      </div>
+      </main>
     </div>
   );
 }
