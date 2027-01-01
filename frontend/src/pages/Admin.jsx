@@ -16,10 +16,11 @@ import { formatDate, formatMoney } from "../lib/format";
 import { useGsapEntrance } from "../lib/motion";
 import Panel from "../components/Panel";
 import Kpi from "../components/Kpi";
+import { categoryLabel } from "../i18n/mainPages";
 
 export default function Admin() {
   const { user } = useAuth();
-  const { t, lang } = useLanguage();
+  const { t, lang, locale } = useLanguage();
   const rootRef = useRef(null);
   useGsapEntrance(rootRef, "[data-animate]", [lang]);
 
@@ -34,6 +35,23 @@ export default function Admin() {
   const [error, setError] = useState("");
 
   const isAdmin = Boolean(user?.isAdmin);
+  const num = (value) => Number(value || 0).toLocaleString(locale);
+  const digits = (value) =>
+    String(value).replace(/[0-9]/g, (d) => Number(d).toLocaleString(locale));
+  const dbStatusLabel = (status) =>
+    status === "connected"
+      ? t("admin.connected")
+      : ["disconnected", "connecting", "disconnecting", "unknown"].includes(status)
+        ? t(`admin2.db.${status}`)
+        : t("admin.unavailable");
+  const providerLabel = (provider) =>
+    ["google", "password", "email"].includes(provider)
+      ? t(`admin2.provider.${provider}`)
+      : provider;
+  const environmentLabel = (environment) =>
+    ["production", "development", "test"].includes(environment)
+      ? t(`admin2.env.${environment}`)
+      : environment;
 
   const loadUsers = useCallback(async () => {
     const res = await api.get("/admin/users", {
@@ -108,8 +126,8 @@ export default function Admin() {
               className={`h-2 w-2 rounded-full ${system.dbStatus === "connected" ? "bg-sage-400" : "bg-brick-400"}`}
               aria-hidden="true"
             />
-            {t("admin.dbStatus")}: {system.dbStatus === "connected" ? t("admin.connected") : t("admin.unavailable")}
-            <span className="text-paper-600">· v{system.appVersion}</span>
+            {t("admin.dbStatus")}: {dbStatusLabel(system.dbStatus)}
+            <span className="text-paper-600">· {t("admin2.version", { version: digits(system.appVersion) })}</span>
           </div>
         )}
       </header>
@@ -137,10 +155,10 @@ export default function Admin() {
         overview && (
           <>
             <section data-animate className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Kpi label={t("admin.totalUsers")} value={String(overview.totalUsers)} accent="text-gold-400" helperText={`+${overview.newUsers7d} / 7d`} />
-              <Kpi label={t("admin.newUsers")} value={String(overview.newUsers30d)} />
-              <Kpi label={t("admin.activeUsers")} value={String(overview.activeUsers30d)} accent="text-sage-400" />
-              <Kpi label={t("admin.totalTransactions")} value={String(overview.totalTransactions)} helperText={`${t("admin.totalVolume")}: ${formatMoney(overview.totalVolume)}`} />
+              <Kpi label={t("admin.totalUsers")} value={num(overview.totalUsers)} accent="text-gold-400" helperText={t("admin2.newUsers7d", { count: num(overview.newUsers7d) })} />
+              <Kpi label={t("admin.newUsers")} value={num(overview.newUsers30d)} />
+              <Kpi label={t("admin.activeUsers")} value={num(overview.activeUsers30d)} accent="text-sage-400" />
+              <Kpi label={t("admin.totalTransactions")} value={num(overview.totalTransactions)} helperText={`${t("admin.totalVolume")}: ${formatMoney(overview.totalVolume)}`} />
             </section>
 
             <section data-animate className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
@@ -148,14 +166,14 @@ export default function Admin() {
                 <div className="flex h-40 items-end gap-1.5 sm:gap-2.5" role="img" aria-label={t("admin.signups")}>
                   {(overview.signupsByDay || []).map((day) => (
                     <div key={day.date} className="group flex min-w-0 flex-1 flex-col items-center gap-2">
-                      <span className="text-[11px] font-semibold font-tabular text-paper-400">{day.count || ""}</span>
+                      <span className="text-[11px] font-semibold font-tabular text-paper-400">{day.count ? num(day.count) : ""}</span>
                       <div
                         className="progress-animated w-full rounded-t-lg bg-gradient-to-t from-gold-600 to-sage-400"
                         style={{ height: `${Math.max(4, (day.count / maxSignups) * 110)}px` }}
-                        title={`${day.date}: ${day.count}`}
+                        title={`${formatDate(day.date)}: ${num(day.count)}`}
                       />
                       <span className="w-full truncate text-center text-[10px] text-paper-600">
-                        {day.date.slice(8)}
+                        {num(Number(day.date.slice(8)))}
                       </span>
                     </div>
                   ))}
@@ -164,12 +182,12 @@ export default function Admin() {
 
               <Panel title={t("admin.system")}>
                 <dl className="space-y-3.5 text-sm">
-                  <SystemRow icon={Database} label={t("admin.dbStatus")} value={system?.dbStatus === "connected" ? t("admin.connected") : t("admin.unavailable")} />
-                  <SystemRow icon={Activity} label={t("admin.uptime")} value={formatUptime(system?.uptimeSeconds)} />
-                  <SystemRow icon={ShieldCheck} label={t("admin.version")} value={system ? `v${system.appVersion}` : "—"} />
-                  <SystemRow icon={Wallet} label={t("admin.environment")} value={system?.environment || "—"} />
-                  <SystemRow icon={Users} label={t("admin.totalUsers")} value={String(system?.counts?.users ?? overview.totalUsers)} />
-                  <SystemRow icon={Target} label={t("admin.goals")} value={String(overview.totalGoals)} />
+                  <SystemRow icon={Database} label={t("admin.dbStatus")} value={dbStatusLabel(system?.dbStatus)} />
+                  <SystemRow icon={Activity} label={t("admin.uptime")} value={formatUptime(system?.uptimeSeconds, t, locale)} />
+                  <SystemRow icon={ShieldCheck} label={t("admin.version")} value={system ? t("admin2.version", { version: digits(system.appVersion) }) : "—"} />
+                  <SystemRow icon={Wallet} label={t("admin.environment")} value={system?.environment ? environmentLabel(system.environment) : "—"} />
+                  <SystemRow icon={Users} label={t("admin.totalUsers")} value={num(system?.counts?.users ?? overview.totalUsers)} />
+                  <SystemRow icon={Target} label={t("admin.goals")} value={num(overview.totalGoals)} />
                 </dl>
                 {!!overview.topCategories?.length && (
                   <div className="mt-5 border-t border-ink-700/60 pt-4">
@@ -179,9 +197,9 @@ export default function Admin() {
                     <ul className="space-y-1.5 text-[13px]">
                       {overview.topCategories.slice(0, 5).map((c) => (
                         <li key={c.category} className="flex items-center justify-between gap-3">
-                          <span className="truncate text-paper-400">{c.category}</span>
+                          <span className="truncate text-paper-400">{categoryLabel(t, c.category)}</span>
                           <span className="font-tabular text-paper-200">
-                            {c.count} · {formatMoney(c.totalAmount)}
+                            {num(c.count)} · {formatMoney(c.totalAmount)}
                           </span>
                         </li>
                       ))}
@@ -193,7 +211,7 @@ export default function Admin() {
 
             <section data-animate>
               <Panel
-                title={`${t("admin.users")} (${usersMeta.total})`}
+                title={`${t("admin.users")} (${num(usersMeta.total)})`}
                 action={
                   <form
                     onSubmit={(e) => {
@@ -241,9 +259,9 @@ export default function Admin() {
                               </p>
                               <p className="text-xs text-paper-400">{u.email}</p>
                             </td>
-                            <td className="py-3 pr-3 text-paper-400">{(u.providers || []).join(", ") || "—"}</td>
+                            <td className="py-3 pr-3 text-paper-400">{(u.providers || []).map(providerLabel).join(", ") || "—"}</td>
                             <td className="py-3 pr-3 whitespace-nowrap text-paper-400">{formatDate(u.createdAt)}</td>
-                            <td className="py-3 pr-3 text-right font-tabular text-paper-200">{u.transactionCount}</td>
+                            <td className="py-3 pr-3 text-right font-tabular text-paper-200">{num(u.transactionCount)}</td>
                             <td className="py-3 text-right font-tabular text-paper-200">{formatMoney(u.totalVolume, u.currency || "BDT")}</td>
                           </tr>
                         ))}
@@ -261,7 +279,7 @@ export default function Admin() {
                       {t("admin.prev")}
                     </button>
                     <span>
-                      {t("admin.page")} {usersMeta.page} / {usersMeta.totalPages}
+                      {t("admin.page")} {num(usersMeta.page)} / {num(usersMeta.totalPages)}
                     </span>
                     <button
                       className="btn-ghost !h-9 disabled:opacity-40"
@@ -286,6 +304,8 @@ export default function Admin() {
                       return (
                         <div key={tx.id} className="flex items-center gap-3 py-3">
                           <span
+                            role="img"
+                            aria-label={income ? t("dashboard.income") : t("dashboard.expenses")}
                             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                               income ? "bg-sage-500/12 text-sage-400" : "bg-brick-500/12 text-brick-400"
                             }`}
@@ -294,7 +314,7 @@ export default function Admin() {
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm text-paper-100">
-                              {tx.category}
+                              {categoryLabel(t, tx.category)}
                               {tx.note ? <span className="text-paper-400"> · {tx.note}</span> : null}
                             </p>
                             <p className="truncate text-xs text-paper-400">
@@ -330,12 +350,13 @@ function SystemRow({ icon: Icon, label, value }) {
   );
 }
 
-function formatUptime(seconds) {
+function formatUptime(seconds, t, locale) {
   if (!Number.isFinite(seconds)) return "—";
+  const num = (value) => value.toLocaleString(locale);
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
-  if (d) return `${d}d ${h}h`;
-  if (h) return `${h}h ${m}m`;
-  return `${m}m`;
+  if (d) return t("admin2.uptimeDaysHours", { days: num(d), hours: num(h) });
+  if (h) return t("admin2.uptimeHoursMinutes", { hours: num(h), minutes: num(m) });
+  return t("admin2.uptimeMinutes", { minutes: num(m) });
 }

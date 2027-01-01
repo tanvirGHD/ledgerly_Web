@@ -3,10 +3,13 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorMessage } from "../lib/api";
+import { useLanguage } from "../context/LanguageContext";
+import { categoryLabel, paymentMethodLabel, typeLabel } from "../i18n/txBudget";
 
 const PAYMENT_METHODS = ["cash", "card", "bank_transfer", "upi", "other"];
 
 export default function TransactionDialog({ open, onClose, onSaved, categories, existing }) {
+  const { t } = useLanguage();
   const [form, setForm] = useState(blank());
   const [busy, setBusy] = useState(false);
 
@@ -53,22 +56,22 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
   async function handleSubmit(e) {
     e.preventDefault();
     if (!form.amount || Number(form.amount) <= 0 || !form.category || !form.date) {
-      toast.error("Enter an amount greater than zero, a category and a date");
+      toast.error(t("dialog.validation"));
       return;
     }
     setBusy(true);
     try {
       if (existing) {
         await api.put(`/transactions/${existing._id}`, form);
-        toast.success("Transaction updated");
+        toast.success(t("dialog.updated"));
       } else {
         await api.post("/transactions", form);
-        toast.success("Transaction added");
+        toast.success(t("dialog.added"));
       }
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not save transaction"));
+      toast.error(apiErrorMessage(err, t("dialog.saveError")));
     } finally {
       setBusy(false);
     }
@@ -79,32 +82,32 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
   return createPortal(
     (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 px-4 py-4 sm:py-8" role="presentation">
-      <div role="dialog" aria-modal="true" aria-label={existing ? "Edit transaction" : "Add transaction"} className="modal-panel mx-auto my-auto max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-md border border-ink-700/60 bg-ink-900">
+      <div role="dialog" aria-modal="true" aria-label={existing ? t("dialog.editTitle") : t("dialog.addTitle")} className="modal-panel mx-auto my-auto max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-md border border-ink-700/60 bg-ink-900">
         <div className="flex items-center justify-between px-5 py-4 border-b border-ink-700/60">
-          <h3 className="font-display text-lg">{existing ? "Edit transaction" : "Add transaction"}</h3>
-          <button type="button" onClick={onClose} className="rounded-md p-1 text-paper-400 hover:bg-ink-800 hover:text-paper-100" aria-label="Close transaction dialog">
+          <h3 className="font-display text-lg">{existing ? t("dialog.editTitle") : t("dialog.addTitle")}</h3>
+          <button type="button" onClick={onClose} className="rounded-md p-1 text-paper-400 hover:bg-ink-800 hover:text-paper-100" aria-label={t("dialog.closeAria")}>
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div className="flex rounded border border-ink-700/60 overflow-hidden text-sm">
-            {["expense", "income"].map((t) => (
+            {["expense", "income"].map((typeOption) => (
               <button
                 type="button"
-                key={t}
-                onClick={() => setForm((f) => ({ ...f, type: t, category: categories?.find((c) => c.type === t)?.name || "" }))}
+                key={typeOption}
+                onClick={() => setForm((f) => ({ ...f, type: typeOption, category: categories?.find((c) => c.type === typeOption)?.name || "" }))}
                 className={`flex-1 py-2 capitalize ${
-                  form.type === t ? "bg-gold-500 text-ink-950" : "text-paper-400"
+                  form.type === typeOption ? "bg-gold-500 text-ink-950" : "text-paper-400"
                 }`}
               >
-                {t}
+                {typeLabel(typeOption, t)}
               </button>
             ))}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount">
+            <Field label={t("dialog.amount")}>
               <input
                 type="number"
                 min="0.01" required
@@ -114,7 +117,7 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
                 className="input"
               />
             </Field>
-            <Field label="Date">
+            <Field label={t("dialog.date")}>
               <input
                 type="date"
                 value={form.date}
@@ -124,41 +127,41 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
             </Field>
           </div>
 
-          <Field label="Category">
+          <Field label={t("dialog.category")}>
             <select
               value={form.category}
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
               className="input"
             >
-              <option value="">Select category</option>
+              <option value="">{t("dialog.selectCategory")}</option>
               {filteredCategories.map((c) => (
-                <option key={c._id} value={c.name}>{c.name}</option>
+                <option key={c._id} value={c.name}>{categoryLabel(c.name, t)}</option>
               ))}
             </select>
           </Field>
 
-          <Field label="Payment method">
+          <Field label={t("dialog.paymentMethod")}>
             <select
               value={form.paymentMethod}
               onChange={(e) => setForm((f) => ({ ...f, paymentMethod: e.target.value }))}
               className="input"
             >
               {PAYMENT_METHODS.map((m) => (
-                <option key={m} value={m}>{m.replace("_", " ")}</option>
+                <option key={m} value={m}>{paymentMethodLabel(m, t)}</option>
               ))}
             </select>
           </Field>
 
-          <Field label="Source (optional)">
+          <Field label={t("dialog.source")}>
             <input
               value={form.source}
               onChange={(e) => setForm((f) => ({ ...f, source: e.target.value }))}
               className="input"
-              placeholder="e.g. employer, shop name"
+              placeholder={t("dialog.sourcePlaceholder")}
             />
           </Field>
 
-          <Field label="Notes (optional)">
+          <Field label={t("dialog.notes")}>
             <textarea
               value={form.notes}
               onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
@@ -168,7 +171,7 @@ export default function TransactionDialog({ open, onClose, onSaved, categories, 
           </Field>
 
           <button disabled={busy} className="btn-primary w-full">
-            {busy ? "Saving…" : existing ? "Save changes" : "Add transaction"}
+            {busy ? t("dialog.saving") : existing ? t("dialog.saveChanges") : t("dialog.addTitle")}
           </button>
         </form>
       </div>

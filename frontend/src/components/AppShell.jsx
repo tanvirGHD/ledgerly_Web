@@ -153,6 +153,7 @@ export default function AppShell() {
                 className="flex items-center gap-2 rounded-xl p-1.5 text-sm transition hover:bg-ink-800"
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
+                aria-label={t("shell.userMenu")}
               >
                 {user?.avatarUrl ? (
                   <img src={user.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" referrerPolicy="no-referrer" />

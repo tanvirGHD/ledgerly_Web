@@ -9,6 +9,7 @@ import Panel from "../components/Panel";
 import Kpi from "../components/Kpi";
 import { useLanguage } from "../context/LanguageContext";
 import { useGsapEntrance } from "../lib/motion";
+import { categoryLabel } from "../i18n/mainPages";
 
 const PIE_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map((color) => `rgb(var(--pie-color-${color}))`);
 const CHART_TOOLTIP_STYLE = {
@@ -49,6 +50,20 @@ export default function Dashboard() {
   if (!data) return <DashboardSkeleton />;
 
   const { kpis, trend, categoryBreakdown, recentTransactions, goals = [] } = data;
+  const trendData = trend.map((point) => {
+    const date = point.monthKey ? new Date(`${point.monthKey}-02T00:00:00`) : null;
+    return {
+      ...point,
+      monthLabel: date ? date.toLocaleString(locale, { month: "short" }) : point.month,
+      labelText: date
+        ? date.toLocaleString(locale, { month: "short", year: "numeric" })
+        : point.label,
+    };
+  });
+  const percent = (value, digits = 0) =>
+    new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: digits }).format(
+      Number(value || 0) / 100
+    );
   const noTransactionsThisMonth = Number(kpis.monthIncome) === 0 && Number(kpis.monthExpense) === 0;
   const totalBudget = budgets.find((item) => !item.category);
   const budgetPercent = totalBudget ? Math.min(100, (totalBudget.spent / totalBudget.limit) * 100 || 0) : 0;
@@ -79,12 +94,12 @@ export default function Dashboard() {
           <div className="mb-4 flex items-center gap-2 text-xs text-paper-400"><CalendarDays size={14} /> {t("dashboard.lastSix")}</div>
           <div className="min-w-0">
           <ResponsiveContainer width="100%" height={286}>
-            <LineChart data={trend} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
+            <LineChart data={trendData} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
               <defs><linearGradient id="cashFlowIncome" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="rgb(var(--chart-income))" stopOpacity={0.32} /><stop offset="100%" stopColor="rgb(var(--chart-income))" stopOpacity={0} /></linearGradient></defs>
               <CartesianGrid stroke="rgb(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="month" stroke="rgb(var(--chart-axis))" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis domain={[0, "dataMax"]} allowDecimals={false} tickCount={5} tickFormatter={formatChartValue} stroke="rgb(var(--chart-axis))" fontSize={11} tickLine={false} axisLine={false} width={52} />
-              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value, name) => [formatMoney(value, currency), name === "income" ? t("dashboard.income") : t("dashboard.expenses")]} labelFormatter={(_, payload) => payload?.[0]?.payload?.label || ""} />
+              <XAxis dataKey="monthLabel" stroke="rgb(var(--chart-axis))" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis domain={[0, "dataMax"]} allowDecimals={false} tickCount={5} tickFormatter={(value) => formatChartValue(value, locale)} stroke="rgb(var(--chart-axis))" fontSize={11} tickLine={false} axisLine={false} width={52} />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value, name) => [formatMoney(value, currency), name === "income" ? t("dashboard.income") : t("dashboard.expenses")]} labelFormatter={(_, payload) => payload?.[0]?.payload?.labelText || ""} />
               <Area type="monotone" dataKey="income" stroke="none" fill="url(#cashFlowIncome)" fillOpacity={1} isAnimationActive animationDuration={450} />
               <Line type="monotone" dataKey="income" stroke="rgb(var(--chart-income))" strokeWidth={2.5} dot={{ r: 3, fill: "rgb(var(--chart-income))", strokeWidth: 0 }} activeDot={{ r: 5 }} />
               <Line type="monotone" dataKey="expense" stroke="rgb(var(--chart-expense))" strokeWidth={2.5} dot={{ r: 3, fill: "rgb(var(--chart-expense))", strokeWidth: 0 }} activeDot={{ r: 5 }} />
@@ -95,7 +110,7 @@ export default function Dashboard() {
 
         <Panel title={t("dashboard.budgetStatus")} action={<Link to="/budget" className="text-xs text-gold-400 hover:text-gold-300">{t("dashboard.manage")}</Link>}>
           {totalBudget ? <div className="flex h-full min-h-[286px] flex-col justify-between">
-            <div><div className="mb-5 flex items-start justify-between gap-3"><div><p className="text-sm text-paper-400">{t("dashboard.overallLimit")}</p><p className="mt-1 font-display text-2xl font-semibold text-paper-100">{formatMoney(totalBudget.limit, currency)}</p></div><span className={`rounded-md px-2 py-1 text-xs font-medium ${budgetOver ? "bg-brick-500/15 text-brick-400" : "bg-sage-500/15 text-sage-400"}`}>{budgetOver ? t("dashboard.overBudget") : t("dashboard.onTrack")}</span></div><div className="h-2 overflow-hidden rounded-full bg-ink-800"><div className={`progress-animated h-full rounded-full ${budgetOver ? "bg-brick-500" : "bg-gold-500"}`} style={{ width: `${budgetPercent}%` }} /></div><div className="mt-2 flex justify-between text-xs text-paper-400"><span>{formatMoney(totalBudget.spent, currency)} {t("dashboard.spent")}</span><span>{Math.round(budgetPercent)}%</span></div></div>
+            <div><div className="mb-5 flex items-start justify-between gap-3"><div><p className="text-sm text-paper-400">{t("dashboard.overallLimit")}</p><p className="mt-1 font-display text-2xl font-semibold text-paper-100">{formatMoney(totalBudget.limit, currency)}</p></div><span className={`rounded-md px-2 py-1 text-xs font-medium ${budgetOver ? "bg-brick-500/15 text-brick-400" : "bg-sage-500/15 text-sage-400"}`}>{budgetOver ? t("dashboard.overBudget") : t("dashboard.onTrack")}</span></div><div className="h-2 overflow-hidden rounded-full bg-ink-800"><div className={`progress-animated h-full rounded-full ${budgetOver ? "bg-brick-500" : "bg-gold-500"}`} style={{ width: `${budgetPercent}%` }} /></div><div className="mt-2 flex justify-between text-xs text-paper-400"><span>{formatMoney(totalBudget.spent, currency)} {t("dashboard.spent")}</span><span>{percent(Math.round(budgetPercent))}</span></div></div>
             <div className="border-t border-ink-700/60 pt-4"><p className="text-xs uppercase tracking-[0.12em] text-paper-600">{t("dashboard.remaining")}</p><p className={`mt-1 font-display text-xl font-semibold ${budgetOver ? "text-brick-400" : "text-sage-400"}`}>{formatMoney(Math.abs(totalBudget.limit - totalBudget.spent), currency)}</p><p className="mt-1 text-xs text-paper-400">{budgetOver ? t("dashboard.overLimit") : t("dashboard.availableRest")}</p></div>
           </div> : <EmptyBudget t={t} />}
         </Panel>
@@ -107,7 +122,7 @@ export default function Dashboard() {
         </Panel>
 
         <Panel title={t("dashboard.spendingMix")} action={<span className="text-xs text-paper-600">{currentMonth}</span>}>
-          {categoryBreakdown.length === 0 ? <p className="py-14 text-center text-sm text-paper-400">{t("dashboard.noExpenses")}</p> : <div className="flex flex-col gap-4 sm:flex-row sm:items-center xl:flex-col xl:items-stretch"><ResponsiveContainer width="100%" height={180}><PieChart><Pie data={categoryBreakdown} dataKey="value" nameKey="category" innerRadius={52} outerRadius={78} paddingAngle={3} stroke="none">{categoryBreakdown.map((item, index) => <Cell key={item.category} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}</Pie><Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value, name) => [formatMoney(value, currency), name]} /></PieChart></ResponsiveContainer><div className="grid grid-cols-2 gap-x-4 gap-y-2">{categoryBreakdown.slice(0, 6).map((item, index) => <div key={item.category} className="flex min-w-0 items-center gap-2 text-xs"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} /><span className="truncate text-paper-400">{item.category}</span><span className="ml-auto text-right font-tabular text-paper-200">{formatMoney(item.value, currency)}</span></div>)}</div></div>}
+          {categoryBreakdown.length === 0 ? <p className="py-14 text-center text-sm text-paper-400">{t("dashboard.noExpenses")}</p> : <div className="flex flex-col gap-4 sm:flex-row sm:items-center xl:flex-col xl:items-stretch"><ResponsiveContainer width="100%" height={180}><PieChart><Pie data={categoryBreakdown} dataKey="value" nameKey="category" innerRadius={52} outerRadius={78} paddingAngle={3} stroke="none">{categoryBreakdown.map((item, index) => <Cell key={item.category} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}</Pie><Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value, name) => [formatMoney(value, currency), categoryLabel(t, name)]} /></PieChart></ResponsiveContainer><div className="grid grid-cols-2 gap-x-4 gap-y-2">{categoryBreakdown.slice(0, 6).map((item, index) => <div key={item.category} className="flex min-w-0 items-center gap-2 text-xs"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} /><span className="truncate text-paper-400">{categoryLabel(t, item.category)}</span><span className="ml-auto text-right font-tabular text-paper-200">{formatMoney(item.value, currency)}</span></div>)}</div></div>}
         </Panel>
       </section>
 
@@ -124,14 +139,14 @@ export default function Dashboard() {
               <div key={goal._id} className="min-w-0">
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="truncate text-sm font-medium text-paper-100">{goal.name}</p>
-                  <p className="shrink-0 text-xs font-tabular text-paper-400">{goal.progressPercent}%</p>
+                  <p className="shrink-0 text-xs font-tabular text-paper-400">{percent(goal.progressPercent, 1)}</p>
                 </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink-800" role="progressbar" aria-valuenow={goal.progressPercent} aria-valuemin="0" aria-valuemax="100" aria-label={`${goal.name} progress`}>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink-800" role="progressbar" aria-valuenow={goal.progressPercent} aria-valuemin="0" aria-valuemax="100" aria-label={t("dash2.goalProgress", { name: goal.name })}>
                   <div className="progress-animated h-full rounded-full bg-gold-500" style={{ width: `${goal.progressPercent}%` }} />
                 </div>
                 <p className="mt-2 text-xs font-tabular text-paper-400">
                   {formatMoney(goal.savedAmount, currency)} {t("dashboard.of")} {formatMoney(goal.targetAmount, currency)}
-                  {goal.deadline ? ` · by ${formatDate(goal.deadline)}` : ""}
+                  {goal.deadline ? ` · ${t("dash2.goalBy", { date: formatDate(goal.deadline) })}` : ""}
                 </p>
               </div>
             ))}
@@ -147,8 +162,9 @@ function ChartLegend({ t }) {
 }
 
 function ActivityRow({ transaction, currency }) {
+  const { t } = useLanguage();
   const income = transaction.type === "income";
-  return <div className="flex items-center gap-3 py-3"><div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${income ? "bg-sage-500/12 text-sage-400" : "bg-brick-500/12 text-brick-400"}`}>{income ? <ArrowUpRight size={17} /> : <ArrowDownRight size={17} />}</div><div className="min-w-0 flex-1"><p className="truncate text-sm text-paper-100">{transaction.category}</p><p className="truncate text-xs text-paper-400">{formatDate(transaction.date)}{transaction.notes || transaction.source ? ` · ${transaction.notes || transaction.source}` : ""}</p></div><p className={`shrink-0 font-tabular text-sm font-medium ${income ? "text-sage-400" : "text-brick-400"}`}>{income ? "+" : "−"}{formatMoney(transaction.amount, currency)}</p></div>;
+  return <div className="flex items-center gap-3 py-3"><div role="img" aria-label={income ? t("dashboard.income") : t("dashboard.expenses")} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${income ? "bg-sage-500/12 text-sage-400" : "bg-brick-500/12 text-brick-400"}`}>{income ? <ArrowUpRight size={17} /> : <ArrowDownRight size={17} />}</div><div className="min-w-0 flex-1"><p className="truncate text-sm text-paper-100">{categoryLabel(t, transaction.category)}</p><p className="truncate text-xs text-paper-400">{formatDate(transaction.date)}{transaction.notes || transaction.source ? ` · ${transaction.notes || transaction.source}` : ""}</p></div><p className={`shrink-0 font-tabular text-sm font-medium ${income ? "text-sage-400" : "text-brick-400"}`}>{income ? "+" : "−"}{formatMoney(transaction.amount, currency)}</p></div>;
 }
 
 function EmptyActivity({ t }) {
@@ -160,8 +176,9 @@ function EmptyBudget({ t }) {
 }
 
 function DashboardSkeleton() {
+  const { t } = useLanguage();
   return (
-    <div className="mx-auto w-full max-w-[1280px] space-y-7" aria-label="Loading dashboard" aria-busy="true">
+    <div className="mx-auto w-full max-w-[1280px] space-y-7" aria-label={t("dash2.loading")} aria-busy="true">
       <div className="space-y-2">
         <div className="skeleton h-3 w-32 rounded" />
         <div className="skeleton h-9 w-64 max-w-full rounded sm:w-80" />
@@ -183,16 +200,17 @@ function DashboardSkeleton() {
 }
 
 function DashboardErrorState({ onRetry }) {
-  const unavailable = "This section couldn't be loaded. Check your connection and try again.";
+  const { t } = useLanguage();
+  const unavailable = t("dash2.unavailable");
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-5">
       <div className="rounded-lg border border-brick-500/40 bg-ink-900 p-5" role="alert">
-        <p className="font-display text-lg text-paper-100">We couldn't load your dashboard.</p>
-        <p className="mt-2 text-sm text-paper-400">Check your connection and try again.</p>
-        <button onClick={onRetry} className="mt-4 rounded-md bg-gold-500 px-4 py-2 text-sm font-medium text-ink-950 hover:bg-gold-400">Try again</button>
+        <p className="font-display text-lg text-paper-100">{t("dash2.errorTitle")}</p>
+        <p className="mt-2 text-sm text-paper-400">{t("dash2.errorBody")}</p>
+        <button onClick={onRetry} className="mt-4 rounded-md bg-gold-500 px-4 py-2 text-sm font-medium text-ink-950 hover:bg-gold-400">{t("dash2.tryAgain")}</button>
       </div>
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {["Total balance", "Income this month", "Expenses this month", "Remaining this month"].map((label) => (
+        {[t("dashboard.balance"), t("dashboard.incomeMonth"), t("dashboard.expensesMonth"), t("dashboard.remainingMonth")].map((label) => (
           <div key={label} className="min-w-0 rounded-lg border border-ink-700/60 bg-ink-900 p-4">
             <p className="text-xs text-paper-400">{label}</p>
             <p className="mt-3 text-xs text-brick-400">{unavailable}</p>
@@ -200,9 +218,9 @@ function DashboardErrorState({ onRetry }) {
         ))}
       </section>
       <section className="grid min-w-0 gap-5 xl:grid-cols-2">
-        <DashboardErrorPanel title="Cash flow" message={unavailable} />
-        <DashboardErrorPanel title="Recent activity" message={unavailable} />
-        <DashboardErrorPanel title="Spending mix" message={unavailable} />
+        <DashboardErrorPanel title={t("dashboard.cashflow")} message={unavailable} />
+        <DashboardErrorPanel title={t("dashboard.recent")} message={unavailable} />
+        <DashboardErrorPanel title={t("dashboard.spendingMix")} message={unavailable} />
       </section>
     </div>
   );
@@ -217,8 +235,14 @@ function DashboardErrorPanel({ title, message }) {
   );
 }
 
-function formatChartValue(value) {
+function formatChartValue(value, locale) {
+  if (locale === "bn-BD") {
+    return new Intl.NumberFormat(locale, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value);
+  }
   if (value >= 1000000) return `${(value / 1000000).toFixed(1)}m`;
   if (value >= 1000) return `${Math.round(value / 1000)}k`;
-  return value;
+  return String(value);
 }

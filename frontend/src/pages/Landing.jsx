@@ -29,7 +29,7 @@ const FEATURES = [
 
 export default function Landing() {
   const { user, loading } = useAuth();
-  const { t, lang } = useLanguage();
+  const { t, lang, locale } = useLanguage();
   const rootRef = useRef(null);
   useGsapEntrance(rootRef, "[data-animate]", [lang]);
   if (!loading && user) return <Navigate to="/dashboard" replace />;
@@ -45,7 +45,7 @@ export default function Landing() {
       <header className="sticky top-0 z-40 border-b border-ink-700/70 bg-ink-950/80 backdrop-blur-xl">
         <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Logo />
-          <nav className="hidden items-center gap-8 text-sm font-medium text-paper-400 md:flex" aria-label="Landing">
+          <nav className="hidden items-center gap-8 text-sm font-medium text-paper-400 md:flex" aria-label={t("landing2.navAria")}>
             <a href="#features" className="transition hover:text-paper-100">{t("nav.features")}</a>
             <a href="#security" className="transition hover:text-paper-100">{t("nav.security")}</a>
             <a href="#preview" className="transition hover:text-paper-100">{t("nav.preview")}</a>
@@ -94,7 +94,7 @@ export default function Landing() {
             </ul>
           </div>
 
-          <DashboardPreview t={t} />
+          <DashboardPreview t={t} locale={locale} />
         </section>
 
         {/* Features */}
@@ -174,6 +174,10 @@ export default function Landing() {
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-paper-600 sm:flex-row sm:px-6 lg:px-8">
           <Logo />
           <p>{t("landing.footer")}</p>
+          <nav className="flex items-center gap-5" aria-label={t("legal.privacy")}>
+            <Link to="/privacy" className="font-medium text-paper-400 transition hover:text-gold-500">{t("legal.privacy")}</Link>
+            <Link to="/terms" className="font-medium text-paper-400 transition hover:text-gold-500">{t("legal.terms")}</Link>
+          </nav>
           <Link to="/auth" className="inline-flex items-center gap-1 font-medium text-paper-400 transition hover:text-gold-500">
             {t("common.signIn")} <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
@@ -183,9 +187,14 @@ export default function Landing() {
   );
 }
 
-function DashboardPreview({ t }) {
+function DashboardPreview({ t, locale }) {
+  const percent = (value) =>
+    new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(value / 100);
+  const months = [0, 1, 2, 3, 4, 5].map((m) =>
+    new Date(2024, m, 1).toLocaleString(locale, { month: "short" })
+  );
   return (
-    <div id="preview" className="rise-in-delay relative mx-auto mt-16 max-w-5xl scroll-mt-28 sm:mt-20" aria-label="Illustrative preview of the Ledgerly dashboard">
+    <div id="preview" className="rise-in-delay relative mx-auto mt-16 max-w-5xl scroll-mt-28 sm:mt-20" aria-label={t("landing2.previewAria")}>
       {/* Floating cards */}
       <div className="float-soft absolute -left-4 top-16 z-10 hidden rounded-2xl border border-ink-700 bg-ink-900/95 px-4 py-3 text-left shadow-[0_24px_50px_-20px_rgba(11,30,21,0.35)] backdrop-blur lg:block xl:-left-16">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-paper-600">{t("landing.preview.salaryPosted")}</p>
@@ -198,7 +207,7 @@ function DashboardPreview({ t }) {
         <div className="mt-2 h-1.5 w-36 overflow-hidden rounded-full bg-ink-800" aria-hidden="true">
           <div className="progress-animated h-full w-[64%] rounded-full bg-gold-500" />
         </div>
-        <p className="mt-1.5 text-[13px] font-medium text-gold-500">64% {t("landing.preview.ofTarget")}</p>
+        <p className="mt-1.5 text-[13px] font-medium text-gold-500">{percent(64)} {t("landing.preview.ofTarget")}</p>
       </div>
 
       <div className="overflow-hidden rounded-[24px] border border-ink-700 bg-ink-900 text-left shadow-[0_50px_110px_-40px_rgba(11,30,21,0.45)]">
@@ -210,7 +219,7 @@ function DashboardPreview({ t }) {
             <span className="h-2.5 w-2.5 rounded-full bg-gold-500/70" />
           </span>
           <span className="mx-auto flex items-center gap-2 rounded-lg bg-ink-900 px-3 py-1 text-xs font-medium text-paper-600 ring-1 ring-ink-700">
-            ledgerly — dashboard
+            {t("landing2.windowTitle")}
           </span>
           <span className="rounded-full bg-gold-500/[0.09] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-gold-500 ring-1 ring-gold-500/20">
             {t("landing.preview.label")}
@@ -237,7 +246,7 @@ function DashboardPreview({ t }) {
               <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-ink-800">
                 <div className="progress-animated h-full w-[42%] rounded-full bg-gold-500" />
               </div>
-              <p className="mt-2 text-xs text-paper-400">42% {t("landing.preview.remaining")}</p>
+              <p className="mt-2 text-xs text-paper-400">{percent(42)} {t("landing.preview.remaining")}</p>
             </div>
           </div>
 
@@ -274,7 +283,7 @@ function DashboardPreview({ t }) {
                 <p className="text-sm font-semibold text-paper-100">{t("landing.preview.cashflow")}</p>
                 <p className="text-xs text-paper-600">{t("landing.preview.illustrative")}</p>
               </div>
-              <svg viewBox="0 0 640 190" className="w-full" role="img" aria-label="Illustrative rising cash-flow chart">
+              <svg viewBox="0 0 640 190" className="w-full" role="img" aria-label={t("landing2.chartAria")}>
                 <defs>
                   <linearGradient id="cashflow-area" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#10a875" stopOpacity="0.32" />
@@ -305,7 +314,9 @@ function DashboardPreview({ t }) {
                 <circle cx="640" cy="26" r="5" fill="#0a7a54" stroke="#fff" strokeWidth="2.5" />
               </svg>
               <div className="mt-2 flex justify-between text-[11px] font-medium text-paper-600" aria-hidden="true">
-                <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span>
+                {months.map((month) => (
+                  <span key={month}>{month}</span>
+                ))}
               </div>
             </div>
 

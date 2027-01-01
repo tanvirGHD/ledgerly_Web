@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Search, Trash2 } fro
 import { toast } from "sonner";
 import api, { apiErrorMessage, downloadFromApi } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import { categoryLabel, paymentMethodLabel, typeLabel } from "../i18n/txBudget";
 import { formatMoney, formatDate } from "../lib/format";
 import Panel from "../components/Panel";
 import TransactionDialog from "../components/TransactionDialog";
@@ -14,6 +16,7 @@ const PAGE_SIZE = 20;
 
 export default function Transactions() {
   const { user } = useAuth();
+  const { t, locale } = useLanguage();
   const currency = user?.currency || "BDT";
   const [searchParams] = useSearchParams();
 
@@ -50,11 +53,11 @@ export default function Transactions() {
       setTotals(res.data.totals);
       setPagination(res.data.pagination);
     } catch (err) {
-      if (id === requestId.current) setError(apiErrorMessage(err, "Could not load transactions."));
+      if (id === requestId.current) setError(apiErrorMessage(err, t("tx.loadError")));
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [filters, page]);
+  }, [filters, page, t]);
 
   useEffect(() => {
     api.get("/categories").then((res) => setCategories(res.data.categories)).catch(() => {});
@@ -75,11 +78,11 @@ export default function Transactions() {
     setDeleting(true);
     try {
       await api.delete(`/transactions/${toDelete._id}`);
-      toast.success("Transaction deleted");
+      toast.success(t("tx.deleted"));
       setToDelete(null);
       load();
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not delete transaction"));
+      toast.error(apiErrorMessage(err, t("tx.deleteError")));
     } finally {
       setDeleting(false);
     }
@@ -90,9 +93,9 @@ export default function Transactions() {
       const params = {};
       for (const [key, value] of Object.entries(filters)) if (value) params[key] = value;
       await downloadFromApi("/transactions/export.csv", "ledgerly-transactions.csv", params);
-      toast.success("CSV export downloaded");
+      toast.success(t("tx.exportDone"));
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not export transactions"));
+      toast.error(apiErrorMessage(err, t("tx.exportError")));
     }
   }
 
@@ -101,15 +104,15 @@ export default function Transactions() {
   return (
     <div className="mx-auto max-w-[1280px] space-y-6">
       <PageHeader
-        title="Transactions"
-        subtitle="Every taka in and out, in one ledger."
+        title={t("tx.title")}
+        subtitle={t("tx.subtitle")}
         action={
           <div className="flex flex-wrap gap-2">
             <button onClick={exportCsv} className="btn-secondary">
-              <Download size={16} aria-hidden="true" /> Export CSV
+              <Download size={16} aria-hidden="true" /> {t("tx.exportCsv")}
             </button>
             <button onClick={() => { setEditing(null); setDialogOpen(true); }} className="btn-primary">
-              <Plus size={16} aria-hidden="true" /> Add transaction
+              <Plus size={16} aria-hidden="true" /> {t("tx.add")}
             </button>
           </div>
         }
@@ -118,39 +121,39 @@ export default function Transactions() {
       <Panel>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
           <label className="relative md:col-span-2">
-            <span className="sr-only">Search transactions</span>
+            <span className="sr-only">{t("tx.searchLabel")}</span>
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-paper-400" aria-hidden="true" />
             <input
-              placeholder="Search notes, source, category…"
+              placeholder={t("tx.searchPlaceholder")}
               value={filters.search}
               onChange={(e) => updateFilter("search", e.target.value)}
               className="input pl-8"
             />
           </label>
           <label>
-            <span className="sr-only">Type</span>
+            <span className="sr-only">{t("tx.typeLabel")}</span>
             <select value={filters.type} onChange={(e) => updateFilter("type", e.target.value)} className="input">
-              <option value="">All types</option>
-              <option value="income">Income</option>
-              <option value="expense">Expense</option>
+              <option value="">{t("tx.allTypes")}</option>
+              <option value="income">{typeLabel("income", t)}</option>
+              <option value="expense">{typeLabel("expense", t)}</option>
             </select>
           </label>
           <label>
-            <span className="sr-only">Category</span>
+            <span className="sr-only">{t("tx.categoryLabel")}</span>
             <select value={filters.category} onChange={(e) => updateFilter("category", e.target.value)} className="input">
-              <option value="">All categories</option>
+              <option value="">{t("tx.allCategories")}</option>
               {categories.map((c) => (
-                <option key={c._id} value={c.name}>{c.name} ({c.type})</option>
+                <option key={c._id} value={c.name}>{categoryLabel(c.name, t)} ({typeLabel(c.type, t)})</option>
               ))}
             </select>
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label>
-              <span className="sr-only">From date</span>
+              <span className="sr-only">{t("tx.fromDate")}</span>
               <input type="date" value={filters.from} onChange={(e) => updateFilter("from", e.target.value)} className="input" />
             </label>
             <label>
-              <span className="sr-only">To date</span>
+              <span className="sr-only">{t("tx.toDate")}</span>
               <input type="date" value={filters.to} onChange={(e) => updateFilter("to", e.target.value)} className="input" />
             </label>
           </div>
@@ -160,55 +163,55 @@ export default function Transactions() {
             onClick={() => { setFilters({ search: "", type: "", category: "", from: "", to: "" }); setPage(1); }}
             className="btn-ghost mt-3 !px-2 !py-1 text-xs"
           >
-            Clear filters
+            {t("tx.clearFilters")}
           </button>
         )}
       </Panel>
 
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-live="polite">
-        <p className="text-paper-400">Entries: <span className="font-tabular text-paper-200">{totals.count}</span></p>
-        <p className="text-paper-400">Filtered income: <span className="font-tabular text-sage-400">{formatMoney(totals.income, currency)}</span></p>
-        <p className="text-paper-400">Filtered expense: <span className="font-tabular text-brick-400">{formatMoney(totals.expense, currency)}</span></p>
+        <p className="text-paper-400">{t("tx.entries")} <span className="font-tabular text-paper-200">{totals.count.toLocaleString(locale)}</span></p>
+        <p className="text-paper-400">{t("tx.filteredIncome")} <span className="font-tabular text-sage-400">{formatMoney(totals.income, currency)}</span></p>
+        <p className="text-paper-400">{t("tx.filteredExpense")} <span className="font-tabular text-brick-400">{formatMoney(totals.expense, currency)}</span></p>
       </div>
 
       {error ? (
-        <ErrorState title="We couldn't load your transactions." message={error} onRetry={load} />
+        <ErrorState title={t("tx.loadErrorTitle")} message={error} onRetry={load} />
       ) : (
         <Panel>
           {loading ? (
-            <LoadingSkeleton label="Loading transactions" />
+            <LoadingSkeleton label={t("tx.loading")} />
           ) : transactions.length === 0 ? (
             <EmptyState
-              title={hasFilters ? "No transactions match these filters" : "No transactions yet"}
-              message={hasFilters ? "Try widening the date range or clearing the search." : "Add your first income or expense to start your ledger."}
+              title={hasFilters ? t("tx.emptyFilteredTitle") : t("tx.emptyTitle")}
+              message={hasFilters ? t("tx.emptyFilteredBody") : t("tx.emptyBody")}
               action={
                 <button onClick={() => { setEditing(null); setDialogOpen(true); }} className="btn-primary">
-                  <Plus size={16} aria-hidden="true" /> Add transaction
+                  <Plus size={16} aria-hidden="true" /> {t("tx.add")}
                 </button>
               }
             />
           ) : (
             <div className="divide-y divide-ink-700/60">
-              {transactions.map((t) => (
-                <div key={t._id} className="interactive-row group flex flex-col gap-3 rounded-md px-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+              {transactions.map((tx) => (
+                <div key={tx._id} className="interactive-row group flex flex-col gap-3 rounded-md px-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <p className="truncate text-paper-100">
-                      {t.category}{" "}
-                      <span className="text-xs text-paper-600">· {t.paymentMethod.replace("_", " ")}</span>
+                      {categoryLabel(tx.category, t)}{" "}
+                      <span className="text-xs text-paper-600">· {paymentMethodLabel(tx.paymentMethod, t)}</span>
                     </p>
                     <p className="truncate text-xs text-paper-400">
-                      {formatDate(t.date)}{t.notes ? ` · ${t.notes}` : ""}{t.source ? ` · ${t.source}` : ""}
+                      {formatDate(tx.date)}{tx.notes ? ` · ${tx.notes}` : ""}{tx.source ? ` · ${tx.source}` : ""}
                     </p>
                   </div>
                   <div className="flex items-center justify-between gap-4 sm:justify-end">
-                    <p className={`font-tabular font-medium ${t.type === "income" ? "text-sage-400" : "text-brick-400"}`}>
-                      {t.type === "income" ? "+" : "−"}{formatMoney(t.amount, currency)}
+                    <p className={`font-tabular font-medium ${tx.type === "income" ? "text-sage-400" : "text-brick-400"}`}>
+                      {tx.type === "income" ? "+" : "−"}{formatMoney(tx.amount, currency)}
                     </p>
                     <div className="flex gap-1">
-                      <button aria-label={`Edit ${t.category} transaction`} onClick={() => { setEditing(t); setDialogOpen(true); }} className="rounded p-2 text-paper-400 hover:bg-ink-800 hover:text-paper-100">
+                      <button aria-label={t("tx.editAria", { category: categoryLabel(tx.category, t) })} onClick={() => { setEditing(tx); setDialogOpen(true); }} className="rounded p-2 text-paper-400 hover:bg-ink-800 hover:text-paper-100">
                         <Pencil size={15} />
                       </button>
-                      <button aria-label={`Delete ${t.category} transaction`} onClick={() => setToDelete(t)} className="rounded p-2 text-brick-400 hover:bg-ink-800">
+                      <button aria-label={t("tx.deleteAria", { category: categoryLabel(tx.category, t) })} onClick={() => setToDelete(tx)} className="rounded p-2 text-brick-400 hover:bg-ink-800">
                         <Trash2 size={15} />
                       </button>
                     </div>
@@ -219,13 +222,13 @@ export default function Transactions() {
           )}
 
           {pagination.totalPages > 1 && (
-            <nav className="mt-5 flex items-center justify-between border-t border-ink-700/60 pt-4" aria-label="Transactions pages">
+            <nav className="mt-5 flex items-center justify-between border-t border-ink-700/60 pt-4" aria-label={t("tx.pagesAria")}>
               <button className="btn-secondary !px-3 !py-2" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                <ChevronLeft size={15} aria-hidden="true" /> Previous
+                <ChevronLeft size={15} aria-hidden="true" /> {t("tx.prev")}
               </button>
-              <p className="text-xs text-paper-400">Page {pagination.page} of {pagination.totalPages}</p>
+              <p className="text-xs text-paper-400">{t("tx.pageOf", { page: pagination.page.toLocaleString(locale), total: pagination.totalPages.toLocaleString(locale) })}</p>
               <button className="btn-secondary !px-3 !py-2" disabled={page >= pagination.totalPages} onClick={() => setPage((p) => p + 1)}>
-                Next <ChevronRight size={15} aria-hidden="true" />
+                {t("tx.next")} <ChevronRight size={15} aria-hidden="true" />
               </button>
             </nav>
           )}
@@ -242,8 +245,9 @@ export default function Transactions() {
 
       <ConfirmDialog
         open={Boolean(toDelete)}
-        title="Delete transaction?"
-        message="This entry will be removed from your ledger. This can't be undone."
+        title={t("tx.deleteTitle")}
+        message={t("tx.deleteMessage")}
+        confirmLabel={t("common.delete")}
         busy={deleting}
         onConfirm={handleDelete}
         onCancel={() => setToDelete(null)}

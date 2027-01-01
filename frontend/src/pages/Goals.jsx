@@ -3,10 +3,25 @@ import { Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorMessage } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 import { formatDate, formatMoney } from "../lib/format";
 import Panel from "../components/Panel";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { EmptyState, ErrorState, LoadingSkeleton, PageHeader } from "../components/StateViews";
+
+const DEFAULT_CATEGORY_KEYS = {
+  Food: "cat2.food",
+  Rent: "cat2.rent",
+  Shopping: "cat2.shopping",
+  Bills: "cat2.bills",
+  Medical: "cat2.medical",
+  Transport: "cat2.transport",
+  Entertainment: "cat2.entertainment",
+  Others: "cat2.others",
+  Salary: "cat2.salary",
+  Freelance: "cat2.freelance",
+  "Other Income": "cat2.otherIncome",
+};
 
 const blank = () => ({
   name: "",
@@ -19,6 +34,9 @@ const blank = () => ({
 
 export default function Goals() {
   const { user } = useAuth();
+  const { t, locale } = useLanguage();
+  const displayCategory = (name) =>
+    DEFAULT_CATEGORY_KEYS[name] ? t(DEFAULT_CATEGORY_KEYS[name]) : name;
   const currency = user?.currency || "BDT";
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,11 +55,11 @@ export default function Goals() {
       const res = await api.get("/goals");
       setGoals(res.data.goals);
     } catch (err) {
-      setError(apiErrorMessage(err, "Could not load your goals."));
+      setError(apiErrorMessage(err, t("goals.loadError")));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -78,13 +96,13 @@ export default function Goals() {
     try {
       if (editing) await api.put(`/goals/${editing._id}`, payload);
       else await api.post("/goals", payload);
-      toast.success(editing ? "Goal updated" : "Goal created");
+      toast.success(editing ? t("goals.updated") : t("goals.created"));
       setFormOpen(false);
       setEditing(null);
       setForm(blank());
       load();
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not save goal"));
+      toast.error(apiErrorMessage(err, t("goals.saveError")));
     } finally {
       setBusy(false);
     }
@@ -93,7 +111,7 @@ export default function Goals() {
   async function contribute(goal) {
     const amount = Number(contributions[goal._id]);
     if (!amount || amount <= 0) {
-      toast.error("Enter an amount greater than zero");
+      toast.error(t("goals.amountGreaterThanZero"));
       return;
     }
     try {
@@ -101,10 +119,10 @@ export default function Goals() {
       setGoals((current) => current.map((g) => (g._id === goal._id ? res.data.goal : g)));
       setContributions((c) => ({ ...c, [goal._id]: "" }));
       toast.success(
-        res.data.goal.status === "completed" ? "Goal reached. Well done!" : "Contribution added"
+        res.data.goal.status === "completed" ? t("goals.reachedToast") : t("goals.contributionAdded")
       );
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not add contribution"));
+      toast.error(apiErrorMessage(err, t("goals.contributionError")));
     }
   }
 
@@ -112,11 +130,11 @@ export default function Goals() {
     setBusy(true);
     try {
       await api.delete(`/goals/${toDelete._id}`);
-      toast.success("Goal deleted");
+      toast.success(t("goals.deleted"));
       setToDelete(null);
       load();
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not delete goal"));
+      toast.error(apiErrorMessage(err, t("goals.deleteError")));
     } finally {
       setBusy(false);
     }
@@ -127,81 +145,81 @@ export default function Goals() {
   return (
     <div className="mx-auto max-w-[1280px] space-y-6">
       <PageHeader
-        eyebrow="Save with intention"
-        title="Savings goals"
-        subtitle="Name what you're saving for, set a target, and add contributions as you go."
+        eyebrow={t("goals.eyebrow")}
+        title={t("goals.title")}
+        subtitle={t("goals.subtitle")}
         action={
           <button onClick={startCreate} className="btn-primary">
-            <Plus size={16} aria-hidden="true" /> New goal
+            <Plus size={16} aria-hidden="true" /> {t("goals.newGoal")}
           </button>
         }
       />
 
       {formOpen && (
-        <Panel title={editing ? "Edit goal" : "New savings goal"}>
+        <Panel title={editing ? t("goals.editGoal") : t("goals.newSavingsGoal")}>
           <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block text-sm sm:col-span-2 lg:col-span-1">
-              <span className="field-label">Goal name</span>
-              <input required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input" placeholder="e.g. Emergency fund" />
+              <span className="field-label">{t("goals.goalName")}</span>
+              <input required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input" placeholder={t("goals.goalNamePlaceholder")} />
             </label>
             <label className="block text-sm">
-              <span className="field-label">Target amount</span>
+              <span className="field-label">{t("goals.targetAmount")}</span>
               <input required type="number" min="0.01" step="0.01" value={form.targetAmount} onChange={(e) => setForm({ ...form, targetAmount: e.target.value })} className="input" />
             </label>
             <label className="block text-sm">
-              <span className="field-label">Already saved</span>
-              <input type="number" min="0" step="0.01" value={form.savedAmount} onChange={(e) => setForm({ ...form, savedAmount: e.target.value })} className="input" placeholder="0" />
+              <span className="field-label">{t("goals.alreadySaved")}</span>
+              <input type="number" min="0" step="0.01" value={form.savedAmount} onChange={(e) => setForm({ ...form, savedAmount: e.target.value })} className="input" placeholder={(0).toLocaleString(locale)} />
             </label>
             <label className="block text-sm">
-              <span className="field-label">Deadline (optional)</span>
+              <span className="field-label">{t("goals.deadlineOptional")}</span>
               <input type="date" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} className="input" />
             </label>
             <label className="block text-sm">
-              <span className="field-label">Category (optional)</span>
-              <input maxLength={80} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="input" placeholder="e.g. Safety, Travel" />
+              <span className="field-label">{t("goals.categoryOptional")}</span>
+              <input maxLength={80} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="input" placeholder={t("goals.categoryPlaceholder")} />
             </label>
             <label className="block text-sm">
-              <span className="field-label">Notes (optional)</span>
+              <span className="field-label">{t("goals.notesOptional")}</span>
               <input maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input" />
             </label>
             <div className="flex gap-3 sm:col-span-2 lg:col-span-3">
-              <button disabled={busy} className="btn-primary">{busy ? "Saving…" : editing ? "Save changes" : "Create goal"}</button>
-              <button type="button" onClick={() => setFormOpen(false)} className="btn-secondary">Cancel</button>
+              <button disabled={busy} className="btn-primary">{busy ? t("goals.saving") : editing ? t("goals.saveChanges") : t("goals.createGoal")}</button>
+              <button type="button" onClick={() => setFormOpen(false)} className="btn-secondary">{t("common.cancel")}</button>
             </div>
           </form>
         </Panel>
       )}
 
       {error ? (
-        <ErrorState title="We couldn't load your goals." message={error} onRetry={load} />
+        <ErrorState title={t("goals.loadErrorTitle")} message={error} onRetry={load} />
       ) : loading ? (
-        <LoadingSkeleton label="Loading goals" />
+        <LoadingSkeleton label={t("goals.loading")} />
       ) : activeGoals.length === 0 ? (
         <Panel>
           <EmptyState
-            title="No savings goal yet"
-            message="An emergency fund is a good first goal — even a small target makes saving feel concrete."
+            title={t("goals.emptyTitle")}
+            message={t("goals.emptyMessage")}
             action={
               <button onClick={startCreate} className="btn-primary">
-                <Target size={16} aria-hidden="true" /> Create your first goal
+                <Target size={16} aria-hidden="true" /> {t("goals.createFirst")}
               </button>
             }
           />
         </Panel>
       ) : (
-        <section className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Your savings goals">
+        <section className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label={t("goals.listAria")}>
           {activeGoals.map((goal) => (
             <article key={goal._id} className="surface-elevated flex min-w-0 flex-col rounded-lg border border-ink-700/60 bg-ink-900 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="truncate font-display text-lg font-semibold text-paper-100">{goal.name}</h2>
                   <p className="mt-1 text-xs text-paper-400">
-                    {goal.category ? `${goal.category} · ` : ""}
-                    {goal.deadline ? `By ${formatDate(goal.deadline)}` : "No deadline"}
+                    {goal.category ? `${displayCategory(goal.category)} · ` : ""}
+                    {goal.deadline ? t("goals.byDeadline", { date: formatDate(goal.deadline) }) : t("goals.noDeadline")}
                   </p>
                 </div>
                 <span className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium ${goal.status === "completed" ? "bg-sage-500/15 text-sage-400" : "bg-gold-500/12 text-gold-400"}`}>
-                  {goal.status === "completed" ? "Reached" : `${goal.progressPercent}%`}
+                  {goal.status === "completed" ? t("goals.reached") : new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(goal.progressPercent / 100)}
                 </span>
               </div>
 
@@ -211,13 +229,13 @@ export default function Goals() {
                 aria-valuenow={goal.progressPercent}
                 aria-valuemin="0"
                 aria-valuemax="100"
-                aria-label={`${goal.name} progress`}
+                aria-label={t("goals.progressAria", { name: goal.name })}
               >
                 <div className="progress-animated h-full rounded-full bg-gradient-to-r from-gold-600 to-gold-400" style={{ width: `${goal.progressPercent}%` }} />
               </div>
               <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs font-tabular text-paper-400">
-                <span><span className="text-paper-100">{formatMoney(goal.savedAmount, currency)}</span> saved</span>
-                <span>{formatMoney(goal.remainingAmount, currency)} to go of {formatMoney(goal.targetAmount, currency)}</span>
+                <span><span className="text-paper-100">{formatMoney(goal.savedAmount, currency)}</span> {t("goals.savedWord")}</span>
+                <span>{t("goals.toGo", { remaining: formatMoney(goal.remainingAmount, currency), target: formatMoney(goal.targetAmount, currency) })}</span>
               </div>
               {goal.notes && <p className="mt-3 text-xs leading-relaxed text-paper-400">{goal.notes}</p>}
 
@@ -226,7 +244,7 @@ export default function Goals() {
                 onSubmit={(e) => { e.preventDefault(); contribute(goal); }}
               >
                 <label className="min-w-0 flex-1">
-                  <span className="sr-only">Contribution amount for {goal.name}</span>
+                  <span className="sr-only">{t("goals.contributionAria", { name: goal.name })}</span>
                   <input
                     type="number"
                     min="0.01"
@@ -234,18 +252,18 @@ export default function Goals() {
                     value={contributions[goal._id] || ""}
                     onChange={(e) => setContributions((c) => ({ ...c, [goal._id]: e.target.value }))}
                     className="input !py-2"
-                    placeholder="Add amount"
+                    placeholder={t("goals.addAmountPlaceholder")}
                   />
                 </label>
-                <button className="btn-primary !px-3 !py-2">Add</button>
+                <button className="btn-primary !px-3 !py-2">{t("common.add")}</button>
               </form>
 
               <div className="mt-4 flex gap-2 border-t border-ink-700/60 pt-4">
                 <button onClick={() => startEdit(goal)} className="btn-ghost !px-2 !py-1 text-xs">
-                  <Pencil size={13} aria-hidden="true" /> Edit
+                  <Pencil size={13} aria-hidden="true" /> {t("common.edit")}
                 </button>
                 <button onClick={() => setToDelete(goal)} className="btn-ghost !px-2 !py-1 text-xs !text-brick-400">
-                  <Trash2 size={13} aria-hidden="true" /> Delete
+                  <Trash2 size={13} aria-hidden="true" /> {t("common.delete")}
                 </button>
               </div>
             </article>
@@ -255,8 +273,9 @@ export default function Goals() {
 
       <ConfirmDialog
         open={Boolean(toDelete)}
-        title="Delete this goal?"
-        message={`"${toDelete?.name || "This goal"}" and its saved progress will be removed. Your transactions are not affected.`}
+        title={t("goals.deleteTitle")}
+        message={t("goals.deleteMessage", { name: toDelete?.name || t("goals.thisGoal") })}
+        confirmLabel={t("common.delete")}
         busy={busy}
         onConfirm={handleDelete}
         onCancel={() => setToDelete(null)}

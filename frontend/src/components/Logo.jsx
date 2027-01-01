@@ -1,9 +1,12 @@
 import { Link } from "react-router-dom";
+import { useLanguage } from "../context/LanguageContext";
 
 /**
- * Ledgerly logo: an open ledger "L" whose baseline turns into a rising
- * growth line ending in a gold coin dot. Pure SVG so it stays crisp at
- * every size and matches /favicon.svg exactly.
+ * Ledgerly logo: three flat ledger lines on a deep-green tile — two white
+ * entry lines and a shorter gold balance line. Deliberately simple and
+ * geometric (no gradients, glow or shadows) so it reads as a plain,
+ * human-designed mark and stays legible at favicon size.
+ * Matches /favicon.svg exactly.
  */
 export function LogoMark({ size = 36 }) {
   return (
@@ -13,31 +16,25 @@ export function LogoMark({ size = 36 }) {
       viewBox="0 0 64 64"
       fill="none"
       aria-hidden="true"
-      className="shrink-0 drop-shadow-[0_8px_20px_rgba(6,95,66,0.45)]"
+      className="shrink-0"
     >
-      <defs>
-        <linearGradient id="ledgerly-mark" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#0a7a54" />
-          <stop offset="0.55" stopColor="#065f42" />
-          <stop offset="1" stopColor="#032e20" />
-        </linearGradient>
-      </defs>
-      <rect width="63" height="63" x="0.5" y="0.5" rx="15" fill="url(#ledgerly-mark)" stroke="rgba(255,255,255,0.16)" />
-      <path d="M18 13v38h15" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M30 42l7-8 4.5 4.5L50 29" stroke="#f5d78e" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="50" cy="29" r="3.4" fill="#f5d78e" />
+      <rect width="64" height="64" rx="14" fill="#065f42" />
+      <rect x="17" y="17" width="30" height="6.5" rx="3.25" fill="#ffffff" />
+      <rect x="17" y="28.75" width="21" height="6.5" rx="3.25" fill="#ffffff" />
+      <rect x="17" y="40.5" width="13" height="6.5" rx="3.25" fill="#e3b341" />
     </svg>
   );
 }
 
 export default function Logo({ to = "/", compact = false, light = false }) {
+  const { lang } = useLanguage();
   return (
     <Link
       to={to}
       className={`inline-flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-[-0.02em] ${
         light ? "text-white" : "text-paper-100"
       }`}
-      aria-label="Ledgerly home"
+      aria-label={lang === "bn" ? "লেজারলি হোম" : "Ledgerly home"}
     >
       <LogoMark />
       {!compact && (

@@ -18,6 +18,8 @@ const Reports = lazy(() => import("./pages/Reports"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Admin = lazy(() => import("./pages/Admin"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const Privacy = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Privacy })));
+const Terms = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Terms })));
 
 const LABEL_KEYS = {
   "/": null,
@@ -30,6 +32,8 @@ const LABEL_KEYS = {
   "/reports": "nav.reports",
   "/settings": "nav.settings",
   "/admin": "nav.admin",
+  "/privacy": "legal.privacy",
+  "/terms": "legal.terms",
 };
 
 function RouteMeta() {
@@ -37,7 +41,7 @@ function RouteMeta() {
   const { t, lang } = useLanguage();
   useEffect(() => {
     const key = LABEL_KEYS[location.pathname];
-    const label = key ? t(key) : location.pathname === "/" ? "Personal Finance" : t("notFound.title");
+    const label = key ? t(key) : location.pathname === "/" ? (lang === "bn" ? "ব্যক্তিগত অর্থ ব্যবস্থাপনা" : "Personal Finance") : t("notFound.title");
     document.title = `${label} | Ledgerly`;
   }, [location.pathname, lang, t]);
   return null;
@@ -45,7 +49,7 @@ function RouteMeta() {
 
 function PageFallback() {
   return (
-    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-8" aria-busy="true" aria-label="Loading page">
+    <div className="mx-auto w-full max-w-[1280px] space-y-5 px-4 py-8" aria-busy="true" aria-label={document.documentElement.lang === "bn" ? "পৃষ্ঠা লোড হচ্ছে" : "Loading page"}>
       <div className="skeleton h-8 w-56 rounded" />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[1, 2, 3, 4].map((item) => <div key={item} className="skeleton h-24 rounded-lg" />)}
@@ -67,6 +71,8 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
               <Route
                 element={
                   <ProtectedRoute>

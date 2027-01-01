@@ -1,8 +1,10 @@
 import { AlertTriangle, Inbox } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
-export function LoadingSkeleton({ rows = 3, label = "Loading" }) {
+export function LoadingSkeleton({ rows = 3, label }) {
+  const { t } = useLanguage();
   return (
-    <div className="space-y-3" aria-busy="true" aria-label={label}>
+    <div className="space-y-3" aria-busy="true" aria-label={label ?? t("state.loading")}>
       {Array.from({ length: rows }).map((_, index) => (
         <div key={index} className="skeleton h-16 rounded-lg" />
       ))}
@@ -10,17 +12,18 @@ export function LoadingSkeleton({ rows = 3, label = "Loading" }) {
   );
 }
 
-export function ErrorState({ title = "We couldn't load this.", message, onRetry }) {
+export function ErrorState({ title, message, onRetry }) {
+  const { t } = useLanguage();
   return (
     <div className="rounded-lg border border-brick-500/40 bg-ink-900 p-6 text-center" role="alert">
       <AlertTriangle className="mx-auto mb-3 text-brick-400" size={24} aria-hidden="true" />
-      <p className="font-display text-lg text-paper-100">{title}</p>
+      <p className="font-display text-lg text-paper-100">{title ?? t("state.errorTitle")}</p>
       <p className="mx-auto mt-2 max-w-sm text-sm text-paper-400">
-        {message || "Check your connection and try again."}
+        {message || t("state.errorBody")}
       </p>
       {onRetry && (
         <button onClick={onRetry} className="btn-primary mt-5">
-          Try again
+          {t("state.tryAgain")}
         </button>
       )}
     </div>

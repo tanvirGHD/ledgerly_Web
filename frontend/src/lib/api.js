@@ -1,4 +1,5 @@
 import axios from "axios";
+import { mainPages } from "../i18n/mainPages";
 
 function normalizeApiBase(value) {
   if (!value) return "/api"; // same-origin deployment (recommended) and Vite dev proxy
@@ -70,8 +71,64 @@ api.interceptors.response.use(
   }
 );
 
+// Known backend (English) messages -> translation key in i18n/mainPages.js.
+// In Bangla mode an unrecognised English server/network message is never
+// shown as-is: a generic Bangla message is returned instead.
+const API_MESSAGE_KEYS = {
+  "Something went wrong. Please try again.": "api.generic",
+  "Invalid email or password": "api.invalidCredentials",
+  "An account with this email already exists. Try signing in instead.": "api.emailExists",
+  "Password must be at least 8 characters": "api.passwordTooShort",
+  "Enter a valid email address": "api.invalidEmail",
+  "Current password is incorrect": "api.currentPasswordIncorrect",
+  "That category already exists": "api.categoryExists",
+  "Transaction not found": "api.transactionNotFound",
+  "Budget not found": "api.budgetNotFound",
+  "Goal not found": "api.goalNotFound",
+  "Salary not found": "api.salaryNotFound",
+  "This salary has already been posted for this month": "api.salaryAlreadyPosted",
+  "Net salary must be greater than zero to post it as income": "api.netSalaryPositive",
+  "Deductions cannot exceed gross plus bonus": "api.deductionsExceed",
+  "End date must be after the start date": "api.endDateAfterStart",
+  "Amount must be greater than zero": "api.amountPositive",
+  "Enter a valid date": "api.invalidDate",
+  "Choose a password different from your current one": "api.passwordDifferent",
+  "This reset link is invalid or has expired. Request a new one.": "api.resetLinkInvalid",
+  "Not authenticated": "api.notAuthenticated",
+  "Invalid or expired session": "api.sessionInvalid",
+  "Admin access required": "api.adminRequired",
+  "Nothing to update": "api.nothingToUpdate",
+  "Category not found or cannot be removed": "api.categoryNotRemovable",
+  "Enter your current password": "api.enterCurrentPassword",
+  "Enter your password to confirm account deletion": "api.enterPasswordDelete",
+  "Type your account email to confirm account deletion": "api.typeEmailDelete",
+  "Invalid user id": "api.invalidUserId",
+  "User not found": "api.userNotFound",
+  "Net must equal gross + bonus - deductions": "api.netMustEqual",
+  "type must be income or expense": "api.typeIncomeExpense",
+};
+
+const BENGALI = /[\u0980-\u09FF]/;
+
+function isBanglaMode() {
+  try {
+    return localStorage.getItem("ledgerly_lang") === "bn";
+  } catch {
+    return false;
+  }
+}
+
 export function apiErrorMessage(err, fallback = "Something went wrong. Please try again.") {
-  return err?.response?.data?.message || err?.message || fallback;
+  const message = err?.response?.data?.message || err?.message;
+  if (!isBanglaMode()) return message || fallback;
+  const key = message && API_MESSAGE_KEYS[message];
+  if (key) return mainPages.bn[key];
+  // Already-Bangla text (e.g. client-side validation) passes through.
+  if (message && BENGALI.test(message)) return message;
+  // Unknown English message: prefer a caller-supplied Bangla fallback,
+  // otherwise the generic Bangla message — never the English original.
+  if (fallback && BENGALI.test(fallback)) return fallback;
+  return mainPages.bn["api.generic"];
 }
 
 export async function downloadFromApi(path, filename, params) {

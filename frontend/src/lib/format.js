@@ -40,3 +40,15 @@ export function formatDate(date) {
 }
 
 export const CURRENCIES = Object.keys(SYMBOLS);
+
+export function formatNumber(value, options = {}) {
+  return Number(value || 0).toLocaleString(currentLocale(), options);
+}
+
+export function formatPercent(value, fractionDigits = 0) {
+  const formatted = Number(value || 0).toLocaleString(currentLocale(), {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  });
+  return `${formatted}%`;
+}

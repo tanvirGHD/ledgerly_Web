@@ -3,6 +3,7 @@ import { CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api, { apiErrorMessage } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 import { formatDate, formatMoney, monthKey } from "../lib/format";
 import Panel from "../components/Panel";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -20,6 +21,7 @@ const blank = () => ({
 
 export default function Salary() {
   const { user } = useAuth();
+  const { t, locale } = useLanguage();
   const currency = user?.currency || "BDT";
   const [salaries, setSalaries] = useState([]);
   const [dashboard, setDashboard] = useState(null);
@@ -39,11 +41,11 @@ export default function Salary() {
       setSalaries(sRes.data.salaries);
       setDashboard(dRes.data);
     } catch (err) {
-      setError(apiErrorMessage(err, "Could not load salary data."));
+      setError(apiErrorMessage(err, t("salary.loadError")));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -58,7 +60,7 @@ export default function Salary() {
   async function handleSubmit(e) {
     e.preventDefault();
     if (computedNet < 0) {
-      toast.error("Deductions cannot exceed gross plus bonus");
+      toast.error(t("salary.deductionsExceed"));
       return;
     }
     setBusy(true);
@@ -75,13 +77,13 @@ export default function Salary() {
     try {
       if (editing) await api.put(`/salaries/${editing._id}`, payload);
       else await api.post("/salaries", payload);
-      toast.success(editing ? "Salary updated" : "Salary added");
+      toast.success(editing ? t("salary.updated") : t("salary.added"));
       setForm(blank());
       setEditing(null);
       setFormOpen(false);
       load();
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not save salary"));
+      toast.error(apiErrorMessage(err, t("salary.saveError")));
     } finally {
       setBusy(false);
     }
@@ -91,11 +93,11 @@ export default function Salary() {
     setBusy(true);
     try {
       await api.delete(`/salaries/${toDelete._id}`);
-      toast.success("Salary entry deleted");
+      toast.success(t("salary.deleted"));
       setToDelete(null);
       load();
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not delete salary entry"));
+      toast.error(apiErrorMessage(err, t("salary.deleteError")));
     } finally {
       setBusy(false);
     }
@@ -104,51 +106,51 @@ export default function Salary() {
   async function handlePost(id) {
     try {
       await api.post(`/salaries/${id}/post-to-month`, {});
-      toast.success("Posted this month's salary as income");
+      toast.success(t("salary.posted"));
       load();
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not post salary"));
+      toast.error(apiErrorMessage(err, t("salary.postError")));
     }
   }
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-6">
       <PageHeader
-        title="Salary"
-        subtitle="Keep your salary history and post each month's net pay into your ledger."
+        title={t("salary.title")}
+        subtitle={t("salary.subtitle")}
         action={
           <button
             onClick={() => { setEditing(null); setForm(blank()); setFormOpen((v) => !v); }}
             className="btn-primary"
           >
-            <Plus size={16} aria-hidden="true" /> Add salary
+            <Plus size={16} aria-hidden="true" /> {t("salary.add")}
           </button>
         }
       />
 
       {error ? (
-        <ErrorState title="We couldn't load your salary data." message={error} onRetry={load} />
+        <ErrorState title={t("salary.loadErrorTitle")} message={error} onRetry={load} />
       ) : loading ? (
-        <LoadingSkeleton label="Loading salary" />
+        <LoadingSkeleton label={t("salary.loading")} />
       ) : (
         <>
           {active && dashboard && (
-            <Panel title="Current salary">
+            <Panel title={t("salary.current")}>
               <div className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
                 <div className="min-w-0">
-                  <p className="mb-1 text-xs text-paper-400">Source</p>
+                  <p className="mb-1 text-xs text-paper-400">{t("salary.source")}</p>
                   <p className="truncate text-paper-100">{active.source}</p>
                 </div>
                 <div>
-                  <p className="mb-1 text-xs text-paper-400">Net / month</p>
+                  <p className="mb-1 text-xs text-paper-400">{t("salary.netPerMonth")}</p>
                   <p className="font-tabular text-gold-400">{formatMoney(active.net, currency)}</p>
                 </div>
                 <div>
-                  <p className="mb-1 text-xs text-paper-400">This month's income</p>
+                  <p className="mb-1 text-xs text-paper-400">{t("salary.monthIncome")}</p>
                   <p className="font-tabular text-sage-400">{formatMoney(dashboard.kpis.monthIncome, currency)}</p>
                 </div>
                 <div>
-                  <p className="mb-1 text-xs text-paper-400">Remaining</p>
+                  <p className="mb-1 text-xs text-paper-400">{t("salary.remaining")}</p>
                   <p className="font-tabular">{formatMoney(dashboard.kpis.monthRemaining, currency)}</p>
                 </div>
               </div>
@@ -158,56 +160,56 @@ export default function Salary() {
                 className="btn-secondary mt-5 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <CircleCheck size={16} aria-hidden="true" />
-                {postedThisMonth ? "Already posted this month" : "Add to this month"}
+                {postedThisMonth ? t("salary.alreadyPosted") : t("salary.addToMonth")}
               </button>
             </Panel>
           )}
 
           {formOpen && (
-            <Panel title={editing ? "Edit salary entry" : "New salary entry"}>
+            <Panel title={editing ? t("salary.editEntry") : t("salary.newEntry")}>
               <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <Field label="Source">
-                  <input required maxLength={120} value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className="input" placeholder="Employer or client" />
+                <Field label={t("salary.source")}>
+                  <input required maxLength={120} value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} className="input" placeholder={t("salary.sourcePlaceholder")} />
                 </Field>
-                <Field label="Gross">
+                <Field label={t("salary.gross")}>
                   <input required type="number" min="0" step="0.01" value={form.gross} onChange={(e) => setForm({ ...form, gross: e.target.value })} className="input" />
                 </Field>
-                <Field label="Bonus">
-                  <input type="number" min="0" step="0.01" value={form.bonus} onChange={(e) => setForm({ ...form, bonus: e.target.value })} className="input" placeholder="0" />
+                <Field label={t("salary.bonus")}>
+                  <input type="number" min="0" step="0.01" value={form.bonus} onChange={(e) => setForm({ ...form, bonus: e.target.value })} className="input" placeholder={(0).toLocaleString(locale)} />
                 </Field>
-                <Field label="Deductions">
-                  <input type="number" min="0" step="0.01" value={form.deductions} onChange={(e) => setForm({ ...form, deductions: e.target.value })} className="input" placeholder="0" />
+                <Field label={t("salary.deductions")}>
+                  <input type="number" min="0" step="0.01" value={form.deductions} onChange={(e) => setForm({ ...form, deductions: e.target.value })} className="input" placeholder={(0).toLocaleString(locale)} />
                 </Field>
-                <Field label="Net (calculated)">
+                <Field label={t("salary.netCalculated")}>
                   <input readOnly value={formatMoney(computedNet, currency)} className="input font-tabular" aria-readonly="true" />
                 </Field>
-                <Field label="Effective from">
+                <Field label={t("salary.effectiveFrom")}>
                   <input required type="date" value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} className="input" />
                 </Field>
-                <Field label="Effective to (optional)">
+                <Field label={t("salary.effectiveToOptional")}>
                   <input type="date" value={form.effectiveTo} onChange={(e) => setForm({ ...form, effectiveTo: e.target.value })} className="input" />
                 </Field>
                 <div className="sm:col-span-2">
-                  <Field label="Notes (optional)">
+                  <Field label={t("salary.notesOptional")}>
                     <input maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="input" />
                   </Field>
                 </div>
                 <div className="flex gap-3 sm:col-span-2 lg:col-span-3">
-                  <button disabled={busy} className="btn-primary">{busy ? "Saving…" : "Save salary"}</button>
-                  <button type="button" onClick={() => setFormOpen(false)} className="btn-secondary">Cancel</button>
+                  <button disabled={busy} className="btn-primary">{busy ? t("salary.saving") : t("salary.save")}</button>
+                  <button type="button" onClick={() => setFormOpen(false)} className="btn-secondary">{t("common.cancel")}</button>
                 </div>
               </form>
             </Panel>
           )}
 
-          <Panel title="Salary history">
+          <Panel title={t("salary.history")}>
             {salaries.length === 0 ? (
               <EmptyState
-                title="No salary entries yet"
-                message="Add your current salary once, then post it into each month with one tap."
+                title={t("salary.emptyTitle")}
+                message={t("salary.emptyMessage")}
                 action={
                   <button onClick={() => setFormOpen(true)} className="btn-primary">
-                    <Plus size={16} aria-hidden="true" /> Add salary
+                    <Plus size={16} aria-hidden="true" /> {t("salary.add")}
                   </button>
                 }
               />
@@ -218,10 +220,10 @@ export default function Salary() {
                     <div className="min-w-0">
                       <p className="truncate text-paper-100">{s.source}</p>
                       <p className="text-xs text-paper-400">
-                        {formatDate(s.effectiveFrom)} — {s.effectiveTo ? formatDate(s.effectiveTo) : "ongoing"}
-                        {" · "}Gross {formatMoney(s.gross, currency)}
-                        {s.bonus ? ` · Bonus ${formatMoney(s.bonus, currency)}` : ""}
-                        {s.deductions ? ` · Deductions ${formatMoney(s.deductions, currency)}` : ""}
+                        {formatDate(s.effectiveFrom)} — {s.effectiveTo ? formatDate(s.effectiveTo) : t("salary.ongoing")}
+                        {" · "}{t("salary.grossAmount", { amount: formatMoney(s.gross, currency) })}
+                        {s.bonus ? ` · ${t("salary.bonusAmount", { amount: formatMoney(s.bonus, currency) })}` : ""}
+                        {s.deductions ? ` · ${t("salary.deductionsAmount", { amount: formatMoney(s.deductions, currency) })}` : ""}
                       </p>
                     </div>
                     <div className="flex items-center justify-between gap-3 sm:justify-end">
@@ -242,14 +244,14 @@ export default function Salary() {
                             setFormOpen(true);
                           }}
                           className="rounded p-2 text-paper-400 hover:bg-ink-800 hover:text-paper-100"
-                          aria-label={`Edit salary from ${s.source}`}
+                          aria-label={t("salary.editAria", { source: s.source })}
                         >
                           <Pencil size={15} />
                         </button>
                         <button
                           onClick={() => setToDelete(s)}
                           className="rounded p-2 text-brick-400 hover:bg-ink-800"
-                          aria-label={`Delete salary from ${s.source}`}
+                          aria-label={t("salary.deleteAria", { source: s.source })}
                         >
                           <Trash2 size={15} />
                         </button>
@@ -265,8 +267,9 @@ export default function Salary() {
 
       <ConfirmDialog
         open={Boolean(toDelete)}
-        title="Delete salary entry?"
-        message="This salary record will be removed. Transactions already posted from it stay in your ledger."
+        title={t("salary.deleteTitle")}
+        message={t("salary.deleteMessage")}
+        confirmLabel={t("common.delete")}
         busy={busy}
         onConfirm={handleDelete}
         onCancel={() => setToDelete(null)}

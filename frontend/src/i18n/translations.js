@@ -1,6 +1,11 @@
 // Ledgerly UI translations. English is the source language; Bangla (bn)
 // uses proper Bengali script. Keys are flat dot-namespaced strings.
-export const translations = {
+import { txBudget } from "./txBudget.js";
+import { salaryGoalsReports } from "./salaryGoalsReports.js";
+import { settingsShell } from "./settingsShell.js";
+import { mainPages } from "./mainPages.js";
+
+const base = {
   en: {
     "nav.dashboard": "Dashboard",
     "nav.transactions": "Transactions",
@@ -213,6 +218,8 @@ export const translations = {
     "notFound.title": "Page not found",
     "notFound.body": "The page you are looking for does not exist.",
     "notFound.home": "Go to homepage",
+    "legal.privacy": "Privacy Policy",
+    "legal.terms": "Terms of Service",
   },
   bn: {
     "nav.dashboard": "ড্যাশবোর্ড",
@@ -426,7 +433,14 @@ export const translations = {
     "notFound.title": "পৃষ্ঠা পাওয়া যায়নি",
     "notFound.body": "আপনি যে পৃষ্ঠা খুঁজছেন তা নেই।",
     "notFound.home": "হোমপেজে যান",
+    "legal.privacy": "গোপনীয়তা নীতি",
+    "legal.terms": "সেবার শর্তাবলি",
   },
+};
+
+export const translations = {
+  en: { ...base.en, ...txBudget.en, ...salaryGoalsReports.en, ...settingsShell.en, ...mainPages.en },
+  bn: { ...base.bn, ...txBudget.bn, ...salaryGoalsReports.bn, ...settingsShell.bn, ...mainPages.bn },
 };
 
 export const LANGUAGES = [

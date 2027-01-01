@@ -10,13 +10,13 @@ import LanguageSwitcher from "../components/LanguageSwitcher";
 import { useLanguage } from "../context/LanguageContext";
 import { useGsapEntrance } from "../lib/motion";
 
-const OAUTH_MESSAGES = {
-  unavailable: "Google sign-in is not configured yet. Use email and password for now.",
-  cancelled: "Google sign-in was cancelled.",
-  invalid_state: "That Google sign-in attempt expired. Please try again.",
-  unverified_email: "Your Google email is not verified, so we couldn't sign you in with Google.",
-  conflict: "That email is already linked to a different Google account.",
-  failed: "Google sign-in could not be completed. Please try again.",
+const OAUTH_MESSAGE_KEYS = {
+  unavailable: "auth2.oauth.unavailable",
+  cancelled: "auth2.oauth.cancelled",
+  invalid_state: "auth2.oauth.invalidState",
+  unverified_email: "auth2.oauth.unverifiedEmail",
+  conflict: "auth2.oauth.conflict",
+  failed: "auth2.oauth.failed",
 };
 
 export default function Auth() {
@@ -55,9 +55,9 @@ export default function Auth() {
     if (handledParams.current) return;
     handledParams.current = true;
     const oauth = searchParams.get("oauth");
-    if (oauth) toast.error(OAUTH_MESSAGES[oauth] || OAUTH_MESSAGES.failed);
+    if (oauth) toast.error(t(OAUTH_MESSAGE_KEYS[oauth] || OAUTH_MESSAGE_KEYS.failed));
     if (searchParams.get("session") === "expired") {
-      toast.info("Your session expired. Please sign in again.");
+      toast.info(t("auth2.sessionExpired"));
     }
     if (oauth || searchParams.get("token")) {
       // Keep the reset token only in memory, not in the address bar/history.
@@ -75,22 +75,22 @@ export default function Auth() {
     try {
       if (mode === "signin") {
         await signIn(email.trim(), password);
-        toast.success("Welcome back");
+        toast.success(t("auth.welcomeBack"));
         navigate("/dashboard");
       } else if (mode === "signup") {
-        if (!displayName.trim()) throw new Error("Please enter your name");
-        if (password !== confirmPassword) throw new Error("Passwords do not match");
+        if (!displayName.trim()) throw new Error(t("auth2.enterName"));
+        if (password !== confirmPassword) throw new Error(t("auth2.passwordsMismatch"));
         await signUp(displayName.trim(), email.trim(), password);
-        toast.success("Account created");
+        toast.success(t("auth2.accountCreated"));
         navigate("/dashboard");
       } else if (mode === "forgot") {
         const res = await api.post("/auth/forgot-password", { email: email.trim() });
-        setNotice(res.data.message);
-        toast.success("Check your inbox");
+        setNotice(lang === "bn" ? t("auth2.forgotNotice") : res.data.message);
+        toast.success(t("auth2.checkInbox"));
       } else {
-        if (password !== confirmPassword) throw new Error("Passwords do not match");
+        if (password !== confirmPassword) throw new Error(t("auth2.passwordsMismatch"));
         await api.post("/auth/reset-password", { token: resetToken, newPassword: password });
-        toast.success("Password reset. You can sign in now.");
+        toast.success(t("auth2.passwordResetDone"));
         setPassword("");
         setConfirmPassword("");
         setResetToken("");
@@ -170,7 +170,7 @@ export default function Auth() {
               <div
                 className="mb-8 grid grid-cols-2 gap-1 rounded-xl bg-ink-800 p-1"
                 role="tablist"
-                aria-label="Authentication mode"
+                aria-label={t("auth2.modeAria")}
               >
                 {["signin", "signup"].map((m) => (
                   <button
@@ -263,14 +263,14 @@ export default function Auth() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="input"
-                    placeholder="you@example.com"
+                    placeholder={t("auth2.emailPlaceholder")}
                   />
                 </div>
               )}
 
               {mode === "reset" && !resetToken && (
                 <p className="rounded-xl border border-brick-500/30 bg-brick-500/[0.07] px-4 py-3 text-sm leading-relaxed text-brick-500" role="alert">
-                  This reset link is missing or has already been used. Request a new one to continue.
+                  {t("auth2.resetLinkMissing")}
                 </p>
               )}
 
@@ -374,6 +374,10 @@ export default function Auth() {
             </Link>
             <span className="hidden items-center gap-1.5 sm:inline-flex">
               <LockKeyhole size={13} aria-hidden="true" /> {t("auth.secureNote")}
+            </span>
+            <span className="flex items-center gap-3">
+              <Link to="/privacy" className="font-medium transition hover:text-gold-500">{t("legal.privacy")}</Link>
+              <Link to="/terms" className="font-medium transition hover:text-gold-500">{t("legal.terms")}</Link>
             </span>
             <span className="flex items-center gap-2">
               <LanguageSwitcher />
