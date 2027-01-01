@@ -40,7 +40,7 @@ function fakeUser(overrides = {}) {
   };
 }
 
-const allowlistAdmin = fakeUser({ email: "boss@example.com", displayName: "Boss" });
+const allowlistAdmin = fakeUser({ email: "tanvirdev105@gmail.com", displayName: "Owner" });
 const roleAdmin = fakeUser({ email: "role@example.com", role: "admin" });
 const plainUser = fakeUser();
 const usersById = new Map(
@@ -78,15 +78,19 @@ test("ADMIN_EMAILS is parsed, trimmed, lowercased and deduped", () => {
   assert.deepEqual(config.adminEmails, ["boss@example.com", "second@example.com"]);
 });
 
-test("isAdminUser accepts role admin or allowlisted email, nothing else", () => {
-  assert.equal(isAdminUser({ role: "admin", email: "x@example.com" }, config), true);
-  assert.equal(isAdminUser({ role: "user", email: "BOSS@example.com" }, config), true);
+test("isAdminUser is true ONLY for the owner email, regardless of role or ADMIN_EMAILS", () => {
+  assert.equal(isAdminUser({ role: "user", email: "tanvirdev105@gmail.com" }, config), true);
+  assert.equal(isAdminUser({ role: "admin", email: " TanvirDev105@Gmail.com " }, config), true);
+  assert.equal(isAdminUser({ email: "tanvirdev105@gmail.com" }, undefined), true);
+  // Stored admin role grants nothing to anyone else.
+  assert.equal(isAdminUser({ role: "admin", email: "x@example.com" }, config), false);
+  assert.equal(isAdminUser({ role: "admin" }, undefined), false);
+  // ADMIN_EMAILS allowlist grants nothing either (boss@example.com is in it).
+  assert.equal(isAdminUser({ role: "user", email: "BOSS@example.com" }, config), false);
+  assert.equal(isAdminUser({ role: "admin", email: "boss@example.com" }, config), false);
   assert.equal(isAdminUser({ role: "user", email: "user@example.com" }, config), false);
   assert.equal(isAdminUser({ role: "user" }, config), false);
   assert.equal(isAdminUser(null, config), false);
-  assert.equal(isAdminUser({ role: "user", email: "boss@example.com" }, undefined), false);
-  // Role still works with no config/allowlist at all.
-  assert.equal(isAdminUser({ role: "admin" }, undefined), true);
 });
 
 test("requireAdmin middleware: 401 unauthenticated, 403 non-admin, passes admin", () => {
@@ -105,13 +109,16 @@ test("requireAdmin middleware: 401 unauthenticated, 403 non-admin, passes admin"
   assert.equal(forbidden.status, 403);
   assert.equal(forbidden.nexted, false);
   assert.equal(run(allowlistAdmin).nexted, true);
-  assert.equal(run(roleAdmin).nexted, true);
+  // Role "admin" with a non-owner email is forbidden.
+  const roleForbidden = run(roleAdmin);
+  assert.equal(roleForbidden.status, 403);
+  assert.equal(roleForbidden.nexted, false);
 });
 
 test("toPublicUser exposes role + isAdmin and no secrets", () => {
   const admin = toPublicUser(allowlistAdmin, config);
   assert.equal(admin.isAdmin, true);
-  assert.equal(admin.role, "user"); // allowlist admin keeps stored role
+  assert.equal(admin.role, "user"); // owner keeps stored role; email decides
   const plain = toPublicUser(plainUser, config);
   assert.equal(plain.isAdmin, false);
   assert.equal(plain.role, "user");
@@ -140,9 +147,9 @@ test("admin routes return 403 for authenticated non-admins", async () => {
   });
 });
 
-test("allowlist admin and role admin can read /api/admin/system without secrets", async () => {
+test("only the owner can read /api/admin/system; role admin gets 403", async () => {
   await withStubbedAuth(async () => {
-    for (const admin of [allowlistAdmin, roleAdmin]) {
+    for (const admin of [allowlistAdmin]) {
       const res = await request(app)
         .get("/api/admin/system")
         .set("Authorization", `Bearer ${tokenFor(admin)}`)
@@ -162,10 +169,15 @@ test("allowlist admin and role admin can read /api/admin/system without secrets"
       assert.ok(!serialized.includes(SECRET));
       assert.ok(!serialized.includes("boss@example.com"));
     }
+    // Stored role "admin" with another email cannot read admin routes.
+    await request(app)
+      .get("/api/admin/system")
+      .set("Authorization", `Bearer ${tokenFor(roleAdmin)}`)
+      .expect(403);
   });
 });
 
-test("/api/auth/me reports isAdmin for allowlist admin, false for plain user", async () => {
+test("/api/auth/me reports isAdmin only for the owner, false for others", async () => {
   await withStubbedAuth(async () => {
     const adminRes = await request(app)
       .get("/api/auth/me")
@@ -173,6 +185,12 @@ test("/api/auth/me reports isAdmin for allowlist admin, false for plain user", a
       .expect(200);
     assert.equal(adminRes.body.user.isAdmin, true);
     assert.equal(adminRes.body.user.role, "user");
+
+    const roleRes = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${tokenFor(roleAdmin)}`)
+      .expect(200);
+    assert.equal(roleRes.body.user.isAdmin, false);
 
     const plainRes = await request(app)
       .get("/api/auth/me")
@@ -294,7 +312,7 @@ test("users list is paginated, capped, and never leaks secrets", async () => {
     await withStubbedAuth(async () => {
       const res = await request(app)
         .get("/api/admin/users?search=a.b&page=1&limit=500")
-        .set("Authorization", `Bearer ${tokenFor(roleAdmin)}`)
+        .set("Authorization", `Bearer ${tokenFor(allowlistAdmin)}`)
         .expect(200);
       assert.equal(seenLimit, 100); // max limit enforced
       // Search regex is escaped ("." must not act as a wildcard).

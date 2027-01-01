@@ -3,19 +3,19 @@
 /**
  * Single source of truth for "is this user an admin?".
  *
- * A user is an admin when EITHER:
- *  - their stored role is "admin", OR
- *  - their (lowercased) email is in the ADMIN_EMAILS allowlist from config.
- *
- * This is only ever evaluated server-side against the authenticated user
- * record loaded from the database — never against client-supplied data.
+ * Admin is restricted to exactly one account: the owner,
+ * tanvirdev105@gmail.com. Stored role and the ADMIN_EMAILS env allowlist
+ * deliberately grant NOTHING — a user whose role is "admin" or whose email
+ * appears in ADMIN_EMAILS is still not an admin unless the email is the
+ * owner's. This is only ever evaluated server-side against the
+ * authenticated user record loaded from the database — never against
+ * client-supplied data.
  */
-function isAdminUser(user, config) {
-  if (!user) return false;
-  if (user.role === "admin") return true;
-  const allowlist = (config && config.adminEmails) || [];
-  if (!user.email || allowlist.length === 0) return false;
-  return allowlist.includes(String(user.email).trim().toLowerCase());
+const OWNER_EMAIL = "tanvirdev105@gmail.com";
+
+function isAdminUser(user) {
+  if (!user || !user.email) return false;
+  return String(user.email).trim().toLowerCase() === OWNER_EMAIL;
 }
 
-module.exports = { isAdminUser };
+module.exports = { isAdminUser, OWNER_EMAIL };

@@ -16,7 +16,8 @@ const { version: appVersion } = require("../package.json");
 const router = express.Router();
 
 // Every admin route requires a signed-in admin, checked server-side
-// against the database user record + ADMIN_EMAILS allowlist.
+// against the database user record; admin is the owner email only
+// (see lib/adminAccess.js — role/ADMIN_EMAILS grant nothing).
 router.use(requireAuth, requireAdmin);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
